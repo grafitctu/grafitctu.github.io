@@ -1,0 +1,3020 @@
+<!doctype html>
+<html lang="cs">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <title>MI-PVR: Algoritmy pro registraci obrazu — ČVUT</title>
+  <meta name="description"
+    content="Přednáška MI-PVR: Algoritmy pro registraci obrazu. Tracking a registrace v rozšířené realitě — inside-out a outside-in, fúze senzorů a VIO, mechanické, magnetické, inerciální a GNSS metody, optické trackování s markery (AprilTag, ArUco) i bez nich, FAST a SIFT, učené příznaky, RAPiD, model-based tracking, SLAM a ORB-SLAM3, relokalizace a VPS, ARKit/ARCore, kalibrace, latence a kompenzace. Petr Pauš, FIT ČVUT v Praze">
+  <meta name="author" content="Petr Pauš">
+
+  <!-- Reveal.js Core Styles -->
+  <link rel="stylesheet" href="../bordel/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../bordel/vendor/reveal/theme/white-contrast.css">
+  <link rel="stylesheet" href="../bordel/vendor/reveal/plugin/highlight/monokai.css">
+  <link rel="stylesheet" href="../bordel/vendor/reveal/plugin/pointer.css">
+
+  <!-- Custom Presentation Styles -->
+  <link rel="stylesheet" href="../bordel/css/custom-theme.css">
+
+  <!-- Lokální úpravy pro tuto přednášku -->
+  <style>
+    /* Odkazy na videa: tlumená barva a menší písmo */
+    .reveal a.video-url {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.68em;
+      word-break: break-word;
+    }
+
+    .reveal a.video-url:hover {
+      color: var(--accent-cyan);
+      text-decoration: underline;
+    }
+
+    /* Stromová mapa metod trackování */
+    .tax-tree {
+      display: grid;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .tax-node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.8em;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .tax-node span.note {
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.88em;
+      text-align: right;
+    }
+
+    .tax-node.accent {
+      border-color: rgba(8, 145, 178, 0.45);
+      background: rgba(224, 242, 254, 0.55);
+      color: #0e7490;
+    }
+
+    .tax-node.done {
+      opacity: 0.72;
+    }
+
+    .tax-children {
+      margin-left: 16px;
+      padding-left: 14px;
+      border-left: 2px dashed rgba(8, 145, 178, 0.35);
+      display: grid;
+      gap: 8px;
+    }
+
+    .tax-children.deep {
+      border-left-color: rgba(124, 58, 237, 0.35);
+    }
+
+    /* Pipeline zpracování obrazu */
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .pipe-step {
+      flex: 1 1 104px;
+      max-width: 150px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .pipe-title {
+      font-weight: 700;
+      font-size: 0.74em;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .pipe-desc {
+      font-size: 0.62em;
+      color: var(--text-muted);
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+
+    .pipe-arrow {
+      display: flex;
+      align-items: center;
+      color: var(--accent-cyan);
+      font-weight: 800;
+      font-size: 0.95em;
+    }
+
+    /* Rozpočet latence */
+    .lat-bars {
+      display: grid;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .lat-row {
+      display: grid;
+      grid-template-columns: 168px 1fr 64px;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.74em;
+      color: var(--text-main);
+    }
+
+    .lat-track {
+      height: 12px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    .lat-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+    }
+
+    .lat-val {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      color: #0e7490;
+      font-weight: 700;
+    }
+
+    /* Dlouhý název přednášky se vejde na jeden řádek */
+    .title-hero h1 {
+      font-size: 3.05em;
+    }
+
+    /* Malé obrázky v mřížce s popiskem */
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .mini-grid .image-showcase {
+      width: 100%;
+    }
+
+    .mini-grid .image-showcase img {
+      width: 100%;
+      height: 128px;
+      max-height: none;
+    }
+
+    .mini-grid .image-caption {
+      font-size: 0.64rem;
+      padding: 5px 8px;
+    }
+
+    /* Tři úrovně trackování na slidu Rozdělení */
+    .level-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .level-card img {
+      width: 76px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex: none;
+      margin: 0;
+    }
+
+    .lvl-title {
+      font-weight: 700;
+      font-size: 0.8em;
+      color: var(--text-main);
+    }
+
+    .lvl-desc {
+      font-size: 0.66em;
+      color: var(--text-muted);
+      line-height: 1.32;
+    }
+
+    /* Appendix má menší nadpisy */
+    .reveal section[data-visibility="uncounted"] h2 {
+      font-size: 1.5em;
+    }
+  </style>
+<meta name="robots" content="noindex">
+<style id="grafit-lecture-return-style">
+.grafit-lecture-return,.grafit-course-link--floating{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:44px;padding:8px 12px;border:1px solid var(--line,#b6c3ca);border-radius:5px;background:var(--paper,#fcfbf8);color:var(--ink,#203039);font:600 14px/1.2 "Segoe UI",Arial,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}
+.grafit-lecture-return:hover,.grafit-course-link--floating:hover{background:var(--panel,#e8eff1)}
+.grafit-lecture-return:focus-visible,#grafit-course-link:focus-visible{outline:3px solid var(--accent,#245d72);outline-offset:3px}
+.grafit-lecture-return--floating,.grafit-course-link--floating{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:60;background:#fcfbf8;color:#203039;border-color:#b6c3ca;box-shadow:0 2px 10px #0002}
+#grafit-course-link.brand{display:inline-flex;align-items:center;min-height:44px} .grafit-course-link--floating{left:168px}
+body.grafit-toolbar-return.presenting{grid-template-rows:auto minmax(0,1fr) 70px}
+body.grafit-toolbar-return:has(#viewport){grid-template-rows:auto minmax(0,1fr) 50px}
+body.grafit-toolbar-return:has(#page-canvas){display:grid;height:100dvh;grid-template-rows:auto minmax(0,1fr) 70px;overflow:hidden}
+.grafit-toolbar-return:has(#page-canvas) .deck{height:auto;min-height:0}
+.grafit-toolbar-return:has(#page-canvas) .page{max-height:calc(100% - 24px)}
+.grafit-toolbar-return .toolbar{display:flex;height:auto;min-height:76px;flex-wrap:wrap;padding-block:10px;gap:12px}
+.grafit-toolbar-return .toolbar nav{flex-wrap:wrap}
+@media(max-width:1100px){.grafit-toolbar-return .toolbar #chapter{display:none}}
+@media(max-width:760px){.grafit-toolbar-return .toolbar{padding:10px 12px;min-height:65px}.grafit-toolbar-return .toolbar nav{width:100%;margin:0;gap:5px}.grafit-toolbar-return .toolbar .brand{font-size:17px}.grafit-toolbar-return .toolbar .variant-switch{flex-wrap:wrap}.grafit-toolbar-return.presenting{grid-template-rows:auto minmax(0,1fr) 64px}}
+@media print{.grafit-lecture-return,#grafit-course-link{display:none!important}body.grafit-toolbar-return:has(#page-canvas){display:block;height:auto;overflow:visible}}
+#grafit-course-link[data-subject="vhs"]{color:#68459b} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="vhs"]{color:#c0a6df}
+#grafit-course-link[data-subject="dvd"]{color:#246087} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="dvd"]{color:#9bcbe7}
+#grafit-course-link[data-subject="pga"]{color:#745c16} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="pga"]{color:#dccb8a}
+#grafit-course-link[data-subject="vga"]{color:#28674f} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="vga"]{color:#a0d5bd}
+#grafit-course-link[data-subject="egg"]{color:#8b4936} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="egg"]{color:#dfb09e}
+#grafit-course-link[data-subject="mvt"]{color:#805179} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="mvt"]{color:#d8acd0}
+#grafit-course-link[data-subject="pvr"]{color:#376279} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="pvr"]{color:#a7cddb}
+#grafit-course-link[data-subject="pg2"]{color:#515d93} :root[data-theme="dark"] #grafit-course-link.brand[data-subject="pg2"]{color:#b8c1df}</style>
+<!-- GRAFIT whole-word typography -->
+<link rel="stylesheet" href="../../../lecture-typography.css?v=ee50533c322e">
+<script defer src="../../../lecture-typography.js?v=2e5d8b798ef4"></script>
+<!-- /GRAFIT whole-word typography -->
+</head>
+
+<body>
+<a id="grafit-lecture-return" class="grafit-lecture-return grafit-lecture-return--floating" href="../../../" aria-label="Zpět na přehled přednášek GRAFIT">← Zpět na přehled</a>
+<a id="grafit-course-link" class="grafit-course-link--floating" href="../../../pvr/" aria-label="Přehled přednášek PVR" data-subject="pvr">PVR</a>
+
+  <!-- Top Persistent Header -->
+  <header class="presentation-header" aria-label="Záhlaví prezentace">
+  </header>
+
+  <!-- Bottom Persistent Footer Navigation Helper -->
+  <footer class="presentation-footer" aria-label="Zápatí a nápověda ovládání">
+  </footer>
+
+  <!-- Global Tooltip Element -->
+  <div id="global-tooltip">
+    <div class="tooltip-header">
+      <span class="tooltip-title"></span>
+      <span class="tooltip-abbr"></span>
+    </div>
+    <div class="tooltip-body"></div>
+  </div>
+
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- ==========================================
+           SLIDE 1: TITULNÍ SLIDE
+           ========================================== -->
+      <section data-background-gradient="radial-gradient(circle at center, #f0f4fa 0%, #dee9f6 80%)">
+        <div class="title-hero">
+          <div class="vr-badge">MI-PVR &bull; Pokročilá virtuální realita</div>
+          <h1>Algoritmy pro registraci obrazu</h1>
+          <p style="color: var(--text-muted); margin-bottom: 24px">
+            <strong>Tracking a&nbsp;registrace</strong> &mdash; od mechanických ramen a&nbsp;markerů
+            přes významné body a&nbsp;SLAM až po <strong>ARKit, ARCore a&nbsp;kompenzaci
+              latence</strong>.
+          </p>
+          <div class="authors">
+            <div class="author-card" style="text-align: center;">
+              <div class="author-name">Petr Pauš</div>
+              <div class="course-name">FIT ČVUT v Praze &middot; 11. přednáška &middot; verze 2026-11</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Celá přednáška se točí kolem jednoho problému: aby virtuální obsah seděl na skutečném
+          světě, musí systém v&nbsp;každém okamžiku vědět, kde je kamera a&nbsp;jak je natočená.
+          Tomu se říká tracking, a&nbsp;jeho výsledkem je registrace &mdash; pevné ukotvení
+          virtuálních objektů v&nbsp;reálné scéně. Projdeme nejdřív všechny technologie, které
+          se pro sledování pohybu používaly nebo používají: mechanická ramena, magnetické
+          trackery, inerciální senzory, ultrazvuk a&nbsp;GPS. Pak se zastavíme u&nbsp;optického
+          trackování, které dnes dominuje &mdash; u&nbsp;markerů, významných bodů, hran
+          a&nbsp;modelů. Následuje SLAM, tedy tracking v&nbsp;prostředí, které předem neznáme,
+          a&nbsp;ukázka, jak tyto principy zabalily ARKit a&nbsp;ARCore. Na konci si rozebereme
+          chyby registrace, hlavně ty dynamické: latence je v&nbsp;AR největší nepřítel.
+          Cílem není naučit se jeden algoritmus do posledního kroku, ale pochopit, proč která
+          metoda funguje, kde selhává a&nbsp;kdy má smysl je kombinovat.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 2: POŽADAVKY AR
+           ========================================== -->
+      <section>
+        <span class="slide-category">Základní pojmy &bull; Tracking a registrace</span>
+        <h2>Požadavky AR: tracking a&nbsp;registrace</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 18px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Tracking</h3>
+              <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+                Spojitě zjišťovat <strong>pohyb a&nbsp;otočení zorného pole</strong> uživatele
+                &mdash; polohu a&nbsp;orientaci kamery v&nbsp;prostoru (6&nbsp;DoF). Formálně jde
+                o&nbsp;<strong>pózu</strong> &mdash; rotaci R a&nbsp;translaci t; 3&nbsp;DoF znamená jen orientaci.
+              </p>
+            </div>
+
+            <div class="glass-card accent-purple" style="margin-top: 10px; padding: 12px 18px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 4px">
+                Registrace (registration)</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Umístění virtuálního objektu do <strong>reálné scény</strong>.</li>
+                <li>Pevná pozice ve scéně <strong>vzhledem k&nbsp;reálnému objektu</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="glass-card accent-emerald" style="margin-top: 10px; padding: 10px 16px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Tracking je <strong>prostředek</strong>, registrace je <strong>cíl</strong>.
+                Chyba trackingu se projeví jako plovoucí nebo posouvající se obsah &mdash; a&nbsp;iluze je pryč.
+                Konvence souřadnic se mezi OpenGL, Unity a&nbsp;ARKit liší &mdash; při integraci je potřeba je
+                sjednotit.
+              </p>
+            </div>
+          </div>
+
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_02_img_01.jpg"
+              alt="Schéma tří souřadnicových soustav: světové (Wcs), hlavy (Hcs) a oka (Ecs) s naznačenými transformacemi"
+              style="width: 100%; max-height: none;" data-preview-image>
+            <div class="image-caption">Souřadnicové soustavy &mdash; svět (Wcs), hlava (Hcs),
+              oko (Ecs)</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Rozšířená realita stojí na dvou požadavcích. Prvním je tracking: systém musí spojitě
+          vědět, kde se nachází kamera nebo hlava uživatele a&nbsp;jak jsou natočené &mdash;
+          typicky všech šest stupňů volnosti, tři polohy a&nbsp;tři rotace. Druhým je registrace:
+          virtuální objekt musí být umístěn do reálné scény tak, aby držel pevnou pozici vůči
+          skutečnému objektu, ne vůči displeji. Rozdíl je zásadní &mdash; tracking můžeme mít
+          dobrý a&nbsp;registraci přesto špatnou, pokud neznáme vzájemný vztah souřadnicových
+          soustav. Na obrázku jsou tři: světová (Wcs), soustava hlavy (Hcs) a&nbsp;soustava oka
+          nebo kamery (Ecs). Mezi nimi se skládají transformace a&nbsp;každá chyba v&nbsp;nich
+          se promítne do výsledku. V&nbsp;praxi proto nestačí měřit pohyb &mdash; je potřeba
+          kalibrovat, jak je kamera vůči hlavě upevněná a&nbsp;jaké má optické vlastnosti.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 3: TRACKING POHYBU
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Aktivní a pasivní</span>
+        <h2>Tracking pohybu</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <p style="margin: 0; color: var(--text-main); line-height: 1.4">
+                S&nbsp;rostoucí náročností aplikací roste i&nbsp;náročnost trackování:
+                od stabilizace vůči <strong>hlavě</strong> přes <strong>tělo</strong> až po
+                <strong>okolní svět</strong>.
+              </p>
+            </div>
+            <div class="glass-card" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 3px">
+                Aktivní trackování</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Systém vysílá signál a&nbsp;měří jeho odezvu &mdash; mechanické, magnetické, ultrazvuk, UWB, GNSS,
+                Wi-Fi.</p>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 3px">
+                Pasivní trackování</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Systém jen přijímá &mdash; senzory (gyroskop, akcelerometr, kompas) nebo
+                metody počítačového vidění.</p>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 3px">
+                Smíšené (hybridní)</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Kombinace obou přístupů &mdash; dnes standardní řešení (např. kamera + IMU).</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_03_img_03.png"
+                alt="Virtuální žena v šatech stojící v reálné chodbě, překrytá přes skutečný obraz"
+                style="max-height: 96px; object-position: center top;" data-preview-image>
+              <div class="image-caption">Virtuální postava ukotvená v&nbsp;reálné chodbě</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_03_img_02.png"
+                alt="Virtuální člověk umístěný do skutečné místnosti s prosklenými stěnami"
+                style="max-height: 96px; object-position: center top;" data-preview-image>
+              <div class="image-caption">Virtuální člověk ve skutečné místnosti</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_03_img_01.png"
+                alt="Dvě ruce drží papírovou kartu se značkou, přes kterou se vykresluje virtuální 3D objekt; popisek State et al., 1996"
+                style="max-height: 96px;" data-preview-image>
+              <div class="image-caption">State et al. (1996) &mdash; značka v&nbsp;ruce</div>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 10px; padding: 8px 16px; text-align: center;">
+          <p style="margin: 0; color: var(--text-main)">
+            <strong>Stabilizace vůči hlavě</strong> &rarr; <strong>tělu</strong> &rarr;
+            <strong>okolnímu světu</strong> &mdash; čím dál od těla, tím těžší úloha.
+          </p>
+        </div>
+        <aside class="notes">
+          Tracking můžeme rozdělit podle toho, jestli systém do světa aktivně zasahuje.
+          Aktivní metody vysílají signál a&nbsp;měří odezvu: mechanické rameno měří úhly
+          v&nbsp;kloubech, magnetický tracker indukci v&nbsp;cívkách, ultrazvuk dobu letu signálu, GPS
+          čas příchodu ze satelitů. Pasivní metody jen pozorují &mdash; inerciální senzory měří
+          zrychlení a&nbsp;úhlovou rychlost, kamera sleduje obraz. Hybridní přístup obojí
+          spojuje a&nbsp;dnes převažuje, protože každá metoda má jiné silné a&nbsp;slabé
+          stránky: senzory jsou rychlé, ale driftují, kamera je přesná, ale pomalá a&nbsp;náchylná
+          na světlo. Obrázky ukazují, co to znamená v&nbsp;praxi: virtuální postava dokáže
+          držet vůči místnosti, vůči kameře v&nbsp;ruce nebo vůči hlavě. Jiná úroveň stabilizace
+          potřebuje jiný typ trackingu a&nbsp;jiné nároky na přesnost.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 4: INSIDE-OUT VS OUTSIDE-IN
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Klasifikace</span>
+        <h2>Inside-out vs. outside-in</h2>
+        <div class="slide-grid-2 equal" style="margin-top: 6px;">
+          <div class="glass-card accent-purple" style="padding: 16px 20px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 4px">
+              Outside-in</h3>
+            <p style="margin: 0 0 6px 0; color: var(--text-main); line-height: 1.42">
+              Kamery nebo base stations stojí <strong>v&nbsp;místnosti</strong> a&nbsp;sledují
+              zařízení.</p>
+            <ul class="custom-list" style="margin: 0">
+              <li>Valve Lighthouse, OptiTrack/Vicon, magnetické trackery.</li>
+              <li>Vysoká přesnost a&nbsp;stabilita, malá latence.</li>
+              <li>Drahé, pevná instalace, omezený pracovní prostor.</li>
+            </ul>
+            <div class="badge-group" style="margin-top: 4px;">
+              <span class="spec-badge purple">Lighthouse</span>
+              <span class="spec-badge cyan">OptiTrack</span>
+            </div>
+          </div>
+
+          <div class="glass-card accent-emerald" style="padding: 16px 20px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 4px">
+              Inside-out</h3>
+            <p style="margin: 0 0 6px 0; color: var(--text-main); line-height: 1.42">
+              Senzory jsou <strong>na zařízení</strong> a&nbsp;sledují okolí.</p>
+            <ul class="custom-list" style="margin: 0">
+              <li>Quest 3, Apple Vision Pro, HoloLens 2, telefon s&nbsp;ARKit/ARCore.</li>
+              <li>Přenosné, levné, neomezený prostor.</li>
+              <li>Výpočetně náročné, drift, citlivé na světlo a&nbsp;texturu.</li>
+            </ul>
+            <div class="badge-group" style="margin-top: 4px;">
+              <span class="spec-badge emerald">Quest 3</span>
+              <span class="spec-badge cyan">Vision Pro</span>
+              <span class="spec-badge amber">telefon</span>
+            </div>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 12px; padding: 10px 18px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            <strong>Důsledek pro AR:</strong> telefon i&nbsp;headset dnes sledují okolí samy
+            &mdash; proto je zbytek přednášky o&nbsp;kameře, IMU a&nbsp;registraci. Outside-in
+            zůstává tam, kde je potřeba absolutní přesnost: průmysl, medicína, motion capture.
+          </p>
+        </div>
+        <aside class="notes">
+          Tohle je klasifikace, kterou student potká v&nbsp;každém textu o&nbsp;XR, ale v&nbsp;decku
+          dosud chyběla. Outside-in znamená, že sledovací infrastruktura je v&nbsp;prostředí:
+          kamery Viconu nebo base stations Lighthouse vysílají a&nbsp;měří, kde je headset
+          a&nbsp;ovladače. Je to přesné a&nbsp;stabilní, ale drahé a&nbsp;nepřenosné &mdash;
+          proto to najdete v&nbsp;průmyslu, ve filmu a&nbsp;v&nbsp;laboratoři. Inside-out je
+          opak: kamery a&nbsp;IMU jsou na zařízení a&nbsp;zařízení sleduje okolí. To je dnešní
+          standard u&nbsp;telefonů, Questu i&nbsp;Vision Pro. Je to levné a&nbsp;přenosné, ale
+          výpočetně náročné a&nbsp;náchylné na světlo, texturu a&nbsp;drift. V&nbsp;praxi se
+          oba přístupy kombinují &mdash; headset dělá inside-out tracking sebe a&nbsp;často
+          i&nbsp;ovladačů, zatímco outside-in zůstává pro referenční měření a&nbsp;motion capture.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 5: ROZDĚLENÍ TRACKOVÁNÍ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Přehled metod</span>
+        <h2>Rozdělení trackingu</h2>
+        <div class="slide-grid-2 equal" style="margin-top: 4px;">
+          <div class="glass-card" style="padding: 12px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 5px">
+              Specializované metody</h3>
+            <div class="tax-tree">
+              <div class="tax-node">Magnetické<span class="note">cívky v&nbsp;magnetickém
+                  poli</span></div>
+              <div class="tax-node">Inerciální<span class="note">gyro + akcelerometr</span></div>
+              <div class="tax-node">Ultrazvukové<span class="note">fáze / doba letu</span></div>
+              <div class="tax-node">Mechanické<span class="note">senzory v&nbsp;kloubech</span></div>
+              <div class="tax-node">GNSS<span class="note">satelity, outdoor</span></div>
+              <div class="tax-node">UWB<span class="note">rádiové, přesné indoor</span></div>
+            </div>
+            <p style="margin: 6px 0 0 0; color: var(--text-dim)">
+              Dělení podle umístění senzorů: <strong>inside-out</strong> / <strong>outside-in</strong>.</p>
+          </div>
+
+          <div class="glass-card accent-emerald" style="padding: 12px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 5px">
+              Optické &mdash; počítačové vidění</h3>
+            <div class="tax-tree">
+              <div class="tax-node accent">Optické<span class="note">kamera + výpočet</span></div>
+              <div class="tax-children">
+                <div class="tax-node">Pomocí markeru<span class="note">AprilTag, ArUco</span></div>
+                <div>
+                  <div class="tax-node">Bez markeru<span class="note">přirozené prvky</span></div>
+                  <div class="tax-children deep" style="margin-top: 6px;">
+                    <div class="tax-node">Detekce hran<span class="note">RAPiD</span></div>
+                    <div class="tax-node">Porovnání se šablonou<span class="note">template
+                        matching</span></div>
+                    <div class="tax-node">Významné body<span class="note">FAST, SIFT, ORB</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-grid-3" style="margin-top: 10px;">
+          <div class="level-card">
+            <img src="../bordel/images-pvr/11_registrace/slide_11_img_01.jpg" alt="Virtuální objekt na papírové značce"
+              data-preview-image>
+            <div>
+              <div class="lvl-title">1. Marker</div>
+              <div class="lvl-desc">Stačí rozpoznat značku &mdash; nejjednodušší.</div>
+            </div>
+          </div>
+          <div class="level-card">
+            <img src="../bordel/images-pvr/11_registrace/slide_11_img_02.jpg" alt="Tištěná šablona s připravenými prvky"
+              data-preview-image>
+            <div>
+              <div class="lvl-title">2. Známý objekt</div>
+              <div class="lvl-desc">Přirozené prvky, ale musíme je popsat.</div>
+            </div>
+          </div>
+          <div class="level-card">
+            <img src="../bordel/images-pvr/11_registrace/slide_11_img_03.jpg"
+              alt="Detekované body na dlažbě v neznámém prostředí" data-preview-image>
+            <div>
+              <div class="lvl-title">3. Neznámé prostředí</div>
+              <div class="lvl-desc">Nejdřív zmapovat &mdash; SLAM.</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Tohle schéma je mapa celé přednášky a&nbsp;zároveň tři úrovně náročnosti. Vlevo jsou
+          specializované metody, které měří pohyb fyzikálním principem &mdash; magnetika,
+          setrvačnost, ultrazvuk, mechanika, GNSS a&nbsp;dnes i&nbsp;UWB. Každá je přesná
+          v&nbsp;něčem jiném a&nbsp;každá má svůj háček. Vpravo je optická větev, která dnes
+          dominuje, protože kameru má každý telefon; dělí se na tracking s&nbsp;markerem
+          a&nbsp;bez markeru, a&nbsp;bez markeru na hrany, šablony a&nbsp;významné body.
+          Spodní řada shrnuje tři úrovně: marker stačí rozpoznat, známý objekt je potřeba popsat,
+          neznámé prostředí je potřeba nejdřív zmapovat. Právě tím se budeme ubírat dál.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 6: MECHANICKÉ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Mechanické</span>
+        <h2>Mechanické trackování</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Princip</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Mechanická ruka</strong> &mdash; rameno s&nbsp;klouby a&nbsp;stylusem.</li>
+                <li><strong>Senzory v&nbsp;kloubech</strong> (enkodéry) měří úhly.</li>
+                <li>Polohu dopočítá <strong>kinematika</strong> řetězce.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                Výhody</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Vysoká přesnost, absolutní poloha bez driftu a&nbsp;přímá <strong>haptická
+                  odezva</strong> s&nbsp;možností silové zpětné vazby.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Omezení</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Drahé, komplikované, omezuje pohyb uživatele a&nbsp;má malý pracovní prostor. Dnes hlavně haptické
+                simulátory (Phantom, Force Dimension), chirurgie a&nbsp;výcvik.</p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_05_img_01.png"
+              alt="Robotické rameno se stylusem a displejem — mechanické odměřování polohy" style="max-height: 300px;"
+              data-preview-image>
+            <div class="image-caption">Mechanické rameno &mdash; polohu udávají senzory
+              v&nbsp;kloubech</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Mechanické trackování je nejstarší a&nbsp;nejpřesnější způsob, jak zjistit polohu.
+          Uživatel drží rameno s&nbsp;několika klouby a&nbsp;každý kloub má enkodér, který
+          měří úhel. Z&nbsp;délky ramen a&nbsp;úhlů se spočítá poloha hrotu &mdash; přesně
+          a&nbsp;bez driftu, protože jde o&nbsp;absolutní měření. Navíc rameno může klást odpor,
+          takže poskytuje haptickou zpětnou vazbu; na tom stály první haptické simulátory
+          a&nbsp;výukové aplikace. Nevýhody jsou ale zásadní pro AR: zařízení je drahé, těžké
+          a&nbsp;uživatele připoutá k&nbsp;jednomu místu. Proto se dnes používá hlavně
+          v&nbsp;průmyslu, v&nbsp;medicínských simulátorech a&nbsp;v&nbsp;robotice, ne
+          v&nbsp;běžné rozšířené realitě.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 7: MAGNETICKÉ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Magnetické</span>
+        <h2>Magnetické trackování</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Princip</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Vysílač generuje střídavé pole; v&nbsp;cívkách přijímače se <strong>indukuje proud</strong>.</li>
+                <li>Měření proudu určí <strong>polohu a&nbsp;rotaci</strong> &mdash; 6&nbsp;DoF.</li>
+                <li>Hodnoty jsou <strong>relativní</strong> vůči zdroji pole.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                Výhody</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Robustní, bez přímé viditelnosti, funguje i&nbsp;přes překážky.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Omezení</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Potřebuje <strong>dráty</strong>, je náchylné na <strong>kovové materiály</strong>
+                a&nbsp;drahé; ruší ho elektronika v&nbsp;okolí. Dosah bývá 1&ndash;3&nbsp;m &mdash; dnes hlavně
+                Polhemus/trakSTAR a&nbsp;medicína.</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_06_img_01.jpg"
+                alt="Muž s head-mounted displejem a magnetickým přijímačem připevněným na hlavě"
+                style="max-height: 130px;" data-preview-image>
+              <div class="image-caption">Přijímač na hlavě &mdash; snímání polohy a&nbsp;rotace</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_06_img_02.jpg"
+                alt="Sada přijímačů Flock of Birds od firmy Ascension Technology" style="max-height: 130px;"
+                data-preview-image>
+              <div class="image-caption">Flock of Birds &mdash; klasika magnetického trackingu</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Magnetické trackery fungují na principu elektromagnetické indukce: vysílač vytváří
+          střídavé magnetické pole a&nbsp;cívky v&nbsp;přijímači v&nbsp;něm indukují proud.
+          Z&nbsp;velikosti a&nbsp;fáze proudů se spočítá poloha i&nbsp;orientace &mdash; všech
+          šest stupňů volnosti. Velkou výhodou je, že nepotřebují přímou viditelnost: signál
+          projde i&nbsp;přes tělo nebo nábytek. Systém Flock of Birds, který je na obrázku,
+          byl dlouhá léta standardem v&nbsp;laboratořích a&nbsp;v&nbsp;raných VR aplikacích.
+          Problém je rušení: kovové předměty a&nbsp;elektronika deformují pole, takže přesnost
+          kolísá podle toho, co je v&nbsp;místnosti. K&nbsp;tomu se přidávají kabely mezi
+          vysílačem a&nbsp;přijímačem a&nbsp;cena. Proto se dnes magnetika používá spíš
+          v&nbsp;medicíně nebo v&nbsp;průmyslu, kde je potřeba spolehlivost v&nbsp;malém
+          prostoru, než v&nbsp;mobilní AR.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 8: INERCIÁLNÍ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Inerciální</span>
+        <h2>Inerciální trackování</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Princip</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Měření <strong>lineární a&nbsp;úhlové orientace</strong>.</li>
+                <li><strong>Akcelerometr</strong> + <strong>gyroskop</strong> (dnes MEMS).</li>
+                <li>Není třeba vysílač &mdash; plně <strong>bezdrátové</strong>.</li>
+                <li><strong>Dead reckoning</strong> &mdash; integrace zrychlení; chyba roste kvadraticky.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                Výhody</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Malé, levné, vysoká frekvence snímání (stovky až tisíce Hz) &mdash; ideální
+                pro rychlou odezvu.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Omezení</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                <strong>Chyba roste s&nbsp;časem</strong> (drift) a&nbsp;projevuje se hystereze
+                &mdash; bez dalšího zdroje se poloha rozuteče.
+              </p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_07_img_01.jpg"
+              alt="Čip MEMS IMU s popisem High-performance MEMS IMU for AR/VR and tracking applications"
+              style="max-height: 290px;" data-preview-image>
+            <div class="image-caption">MEMS IMU &mdash; akcelerometr a&nbsp;gyroskop v&nbsp;jednom
+              čipu</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Inerciální trackování dnes najdete v&nbsp;každém telefonu a&nbsp;headsetu: akcelerometr
+          měří zrychlení, gyroskop úhlovou rychlost. Integrací se z&nbsp;nich získá orientace
+          a&nbsp;poloha, a&nbsp;to velmi rychle &mdash; senzory běžně vzorkují stovky nebo
+          tisícekrát za sekundu, takže reagují dřív než kamera. Jenže integrace má jeden
+          zásadní problém: chyba se sčítá. I&nbsp;malý posun nulové úrovně se po několika
+          sekundách projeví jako metrový drift. K&nbsp;tomu se přidává hystereze a&nbsp;šum.
+          Proto se inerciální data nikdy nepoužívají sama; slouží jako rychlá složka, kterou
+          kamera nebo jiný absolutní zdroj průběžně koriguje. Tomuto spojení se říká fúze
+          senzorů a&nbsp;je základem VIO v&nbsp;ARKitu a&nbsp;ARCore.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 9: FÚZE SENZORŮ A VIO
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Fúze senzorů</span>
+        <h2>Fúze senzorů a&nbsp;VIO</h2>
+        <div class="slide-grid-2" style="margin-top: 4px;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                Kamera sama nestačí</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                30&ndash;60&nbsp;Hz, rozmazání, zakrytí, tma &mdash; mezi snímky systém neví,
+                co se děje.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                IMU samo nestačí</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Dvojí integrace zrychlení &rarr; kvadratický drift; bias a&nbsp;šum. Po pár
+                sekundách je poloha nepoužitelná.</p>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                VIO = visual-inertial odometry</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                IMU dává rychlou odezvu, kamera koriguje drift. Výsledek: 6DoF póza, rychlost
+                a&nbsp;odhady biasů.</p>
+              <div class="badge-group" style="margin-top: 4px;">
+                <span class="spec-badge cyan">ARKit</span>
+                <span class="spec-badge emerald">ARCore</span>
+                <span class="spec-badge purple">VINS-Mono</span>
+                <span class="spec-badge amber">OpenVINS</span>
+              </div>
+            </div>
+          </div>
+
+          <table class="comparison-table" style="font-size: 0.68em; margin: 0;">
+            <thead>
+              <tr>
+                <th>Zdroj</th>
+                <th>Frekvence</th>
+                <th>Co dává</th>
+                <th>Slabina</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Kamera</strong></td>
+                <td>30&ndash;60 Hz</td>
+                <td>přesná poloha vůči scéně</td>
+                <td>světlo, textura, blur</td>
+              </tr>
+              <tr>
+                <td><strong>IMU</strong></td>
+                <td>200&ndash;1&nbsp;000 Hz</td>
+                <td>rychlá změna orientace</td>
+                <td>drift, bias</td>
+              </tr>
+              <tr>
+                <td><strong>Fúze</strong></td>
+                <td>každý snímek</td>
+                <td>spolehlivá 6DoF póza</td>
+                <td>výpočet, kalibrace</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pipeline" style="margin-top: 8px;">
+          <div class="pipe-step">
+            <div class="pipe-title">Kamera</div>
+            <div class="pipe-desc">30&ndash;60 Hz, přesná</div>
+          </div>
+          <div class="pipe-arrow">+</div>
+          <div class="pipe-step">
+            <div class="pipe-title">IMU</div>
+            <div class="pipe-desc">1&nbsp;000 Hz, rychlá</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Fúze</div>
+            <div class="pipe-desc">EKF / optimalizace</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">6DoF póza</div>
+            <div class="pipe-desc">poloha + rotace</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Proč se v&nbsp;AR vždycky mluví o&nbsp;fúzi? Protože žádný senzor sám nestačí.
+          Kamera je přesná vůči scéně, ale běží jen třicet až šedesátkrát za sekundu a&nbsp;vypadne
+          při rozmazání, zakrytí nebo tmě. IMU běží řádově rychleji, ale integrace zrychlení
+          driftuje &mdash; po pár sekundách je poloha mimo. Fúze znamená, že IMU vyplňuje mezery
+          mezi snímky a&nbsp;kamera průběžně koriguje drift. Historicky se používal Kalmanův
+          filtr, dnes často rozšířený KF, MSCKF nebo sliding-window optimalizace. Klíčové je,
+          že je potřeba kalibrovat vzájemnou polohu kamery a&nbsp;IMU a&nbsp;časový offset;
+          bez toho fúze nefunguje. Tomuto spojení se říká VIO a&nbsp;je to základ ARKitu,
+          ARCore i&nbsp;moderních SLAM systémů.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 10: ULTRAZVUKOVÉ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Ultrazvuk</span>
+        <h2>Ultrazvukové trackování</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Princip</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Založeno na <strong>změně fáze</strong> ultrazvukové vlny.</li>
+                <li>Nebo na <strong>době šíření</strong> zvukového signálu.</li>
+                <li>Vysílače v&nbsp;prostoru, přijímač na uživateli.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                Výhody</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Levné a&nbsp;malé &mdash; vhodné pro levné trackery a&nbsp;prototypy.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Omezení</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Menší přesnost, nutná <strong>viditelnost vysílače</strong>, ovlivňuje ho okolí (tlak, teplota)
+                a&nbsp;odrazy. Dnes se už nepoužívá &mdash; nahradily ho optické systémy (historicky např. InterSense
+                IS-900).</p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_08_img_01.png"
+              alt="Ultrazvukové vysílače na stojanu a ruční přijímač s markery" style="max-height: 290px;"
+              data-preview-image>
+            <div class="image-caption">Vysílače a&nbsp;přijímač &mdash; měření doby letu signálu</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Ultrazvukové trackery využívají toho, že zvuk se šíří mnohem pomaleji než světlo,
+          takže se dá snadno měřit doba letu. Vysílače rozmístěné v&nbsp;místnosti vysílají
+          impulsy a&nbsp;přijímač na uživateli počítá, odkud signál přišel a&nbsp;jak dlouho
+          letěl. Z&nbsp;tří nebo čtyř vzdáleností se určí poloha; orientaci pomáhá trojice
+          přijímačů. Bylo to levné a&nbsp;na svou dobu oblíbené řešení &mdash; podobný princip
+          používaly první komerční trackery i&nbsp;některé herní konzole. Slabiny jsou ale
+          fyzikální: ultrazvuk se odráží od stěn, je citlivý na proudění vzduchu a&nbsp;na
+          teplotu, a&nbsp;pokud se uživatel otočí nebo mu stoupne do cesty předmět, signál
+          zmizí. Přesnost je navíc nižší než u optických systémů, takže pro dnešní AR už
+          nestačí.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 11: GPS
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Globální navigace</span>
+        <h2>GNSS &mdash; GPS, Galileo, GLONASS, BeiDou</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Jak to funguje</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>USA, 1978</strong> &mdash; dnes kolem 31 satelitů.</li>
+                <li>Satelit vysílá <strong>polohu a&nbsp;čas</strong>.</li>
+                <li>Přijímač měří <strong>rozdíl časů</strong> &mdash; potřebuje alespoň
+                  <strong>4 satelity</strong>.
+                </li>
+                <li>Z&nbsp;nich <strong>triangulací</strong> určí polohu.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Přesnost</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                <strong>5&ndash;30 m</strong> &mdash; blokování budovami, počasím i&nbsp;odrazy.
+                S&nbsp;dual-frequency (L1/L5) a&nbsp;RTK/PPP se dostanete na decimetry až centimetry &mdash; to stačí
+                pro geospatial AR, ne pro registraci v&nbsp;interiéru.
+              </p>
+            </div>
+            <div class="glass-card" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Další systémy: <strong>Galileo</strong> (EU), <strong>GLONASS</strong> (Rusko),
+                <strong>BeiDou</strong> (Čína).
+              </p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_09_img_01.jpg"
+              alt="Schéma konstelace GPS satelitů se znázorněnými signály a počtem viditelných satelitů 12"
+              style="max-height: 270px;" data-preview-image>
+            <div class="image-caption">Konstelace GPS &mdash; viditelných 12 satelitů</div>
+          </div>
+        </div>
+        <aside class="notes">
+          GPS je nejznámější globální lokalizační systém. Princip je jednoduchý: každý satelit
+          vysílá svou polohu a&nbsp;přesný čas, přijímač změří zpoždění signálu a&nbsp;z&nbsp;něj
+          vzdálenost. Ze čtyř vzdáleností &mdash; čtyři neznámé jsou poloha x, y, z&nbsp;a&nbsp;posun
+          hodin &mdash; se spočítá poloha. Civilní přesnost se pohybuje mezi pěti a&nbsp;třiceti
+          metry, ve městě ji zhoršují odrazy od budov. Pro rozšířenou realitu je to málo:
+          virtuální objekt by poskakoval po ulici. GPS se proto používá pro hrubou lokalizaci,
+          geofencing a&nbsp;outdoorové hry, ne pro přesnou registraci. Zajímavé je, že dnes
+          vedle sebe běží čtyři systémy &mdash; americký GPS, evropské Galileo, ruský GLONASS
+          a&nbsp;čínské BeiDou &mdash; a&nbsp;moderní čipy je kombinují, což přesnost i&nbsp;dostupnost
+          zlepšuje.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 12: OPTICKÉ TRACKOVÁNÍ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Tracking &bull; Počítačové vidění</span>
+        <h2>Optické trackování: proč právě kamera?</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Proč to dnes vyhrává</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Mobily a&nbsp;tablety mají kameru</strong> &mdash; video see-through
+                  displej.</li>
+                <li>Poskytuje <strong>přesné zaměření</strong> virtuálního objektu do scény.</li>
+                <li>Reálná scéna má <strong>hodně významných bodů</strong> (features, interest
+                  points).</li>
+                <li>Počítačové vidění je <strong>40+ let výzkumu</strong>, staré algoritmy dnes
+                  běží real-time.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Kamera je <strong>pasivní senzor s&nbsp;obrovským rozlišením</strong>: najednou vidí tisíce bodů, ze
+                kterých lze počítat pohyb i&nbsp;strukturu scény. Pozor ale na rolling shutter, autofocus
+                a&nbsp;expozici &mdash; proto se kamera kalibruje a&nbsp;zamyká.
+              </p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_10_img_01.png"
+                alt="Telefon namířený na ruku měří hodinky a zobrazuje detekované body a rozměry"
+                style="max-height: 128px; object-position: center top;" data-preview-image>
+              <div class="image-caption">Zaměření drobného objektu &mdash; body z&nbsp;kamery</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_10_img_02.png"
+                alt="Fotografie barokní budovy s desítkami vyznačených významných bodů v růžové barvě"
+                style="max-height: 128px;" data-preview-image>
+              <div class="image-caption">Významné body na fasádě &mdash; surovina pro tracking</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Optické trackování vyhrálo z&nbsp;jednoho prostého důvodu: kameru má každý telefon.
+          Nemusíme instalovat vysílače ani nosit speciální zařízení. Kamera je pasivní senzor,
+          který najednou poskytuje obrovské množství informace &mdash; na fasádě budovy jsou
+          tisíce rohů, hran a&nbsp;textur, které se dají sledovat. Počítačové vidění navíc
+          není nový obor: principy detekce bodů a&nbsp;odhadu pohybu jsou známé desítky let
+          a&nbsp;díky rychlým čipům dnes běží v&nbsp;reálném čase na mobilu. To je klíčový
+          posun &mdash; algoritmy se nezměnily, změnil se hardware. Optické trackování má
+          samozřejmě i&nbsp;slabiny: potřebuje světlo, nesnáší rozostření a&nbsp;někdy je
+          výpočetně drahé. Právě proto se kombinuje s&nbsp;inerciálními senzory.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 13: MARKER TRACKING
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Marker</span>
+        <h2>Marker tracking</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Rozšířené <strong>víc než 10 let</strong>; mnoho open-source knihoven
+                  &mdash; <strong>ARToolKit, ARTag</strong>&hellip;</li>
+                <li>Dnes <strong>AprilTag</strong> a&nbsp;<strong>ArUco</strong> (OpenCV); ARToolKit je historie.</li>
+                <li>Velikost a&nbsp;ID určují dosah; falešné pozitivy řeší kontrolní bity.</li>
+                <li>Celkem <strong>jednoduché na implementaci</strong>.</li>
+                <li><strong>Obdélník poskytuje 4 rohové body</strong> &mdash; to stačí pro
+                  výpočet pozice a&nbsp;otočení kamery.</li>
+              </ul>
+            </div>
+            <a class="video-card" href="https://www.youtube.com/watch?v=Cs6ILQrzatw" target="_blank"
+              rel="noopener noreferrer" style="margin-top: 10px; padding: 8px 14px;">
+              <div class="video-icon">&#9654;</div>
+              <div class="video-details">
+                <div class="video-title">Marker tracking &mdash; ukázka (YouTube)</div>
+                <div class="video-url">youtube.com/watch?v=Cs6ILQrzatw</div>
+              </div>
+            </a>
+            <div class="glass-card accent-emerald" style="margin-top: 10px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Detekce je <strong>binární</strong>: prahování &rarr; hledání obrysu &rarr;
+                čtyřúhelník &rarr; identita značky. Běží to i&nbsp;na slabém hardwaru.</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_12_img_01.jpg"
+                alt="Dvě papírové značky na stole, přes které je vykreslena zelená drátěná krychle"
+                style="max-height: 132px;" data-preview-image>
+              <div class="image-caption">Čtyři rohy značky &mdash; základ pro odhad pózy</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_12_img_02.jpg"
+                alt="Virtuální model domu Victoria stojící na papírové značce na dřevěném stole"
+                style="max-height: 132px;" data-preview-image>
+              <div class="image-caption">Virtuální model ukotvený na značce (ARToolKit)</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/markers.png" alt="Markery" style="max-height: 132px;"
+                data-preview-image>
+              <div class="image-caption">Virtuální model ukotvený na značce (ARToolKit)</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Marker tracking je nejstarší a&nbsp;nejrobustnější forma optického trackování.
+          Postup je přímočarý: obraz se převede na černobílý, najdou se tmavé obrysy, z&nbsp;nich
+          čtyřúhelníky a&nbsp;uvnitř se dekóduje vzor, který určí identitu značky. Ze čtyř
+          rohů se vypočítá homografie &mdash; transformace mezi rovinou značky a&nbsp;rovinou
+          obrazu &mdash; a&nbsp;z&nbsp;ní poloha a&nbsp;natočení kamery. Protože značka nese
+          i&nbsp;identitu, systém ví, který objekt na ni patří. ARToolKit tohle všechno
+          zpřístupnil open-source a&nbsp;na dlouhá léta se stal standardem. Výhoda je rychlost
+          a&nbsp;spolehlivost i&nbsp;na slabém telefonu; nevýhoda je, že značky musí být
+          v&nbsp;prostředí fyzicky připravené a&nbsp;musí být celé vidět.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 14: MODERNÍ ZNAČKY
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Fiduciální značky</span>
+        <h2>Moderní značky: AprilTag, ArUco a&nbsp;QR</h2>
+        <div class="slide-grid-3" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              AprilTag</h3>
+            <p style="margin: 0 0 4px 0; color: var(--text-dim)">
+              Olson, 2011 &bull; robotika</p>
+            <ul class="custom-list" style="margin: 0">
+              <li>Rodiny <strong>16h5, 25h9, 36h10, 36h11</strong>.</li>
+              <li>ID + samoopravný kód &mdash; odolný proti zakrytí.</li>
+              <li>Velmi rychlá a&nbsp;spolehlivá detekce.</li>
+            </ul>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              ArUco</h3>
+            <p style="margin: 0 0 4px 0; color: var(--text-dim)">
+              Garrido-Jurado et al., 2014 &bull; OpenCV</p>
+            <ul class="custom-list" style="margin: 0">
+              <li>Součást OpenCV (<code>aruco</code>), snadná integrace.</li>
+              <li>Slovníky 4&times;4, 5&times;5, 6&times;6 &mdash; stovky ID.</li>
+              <li>Výchozí volba pro prototypy a&nbsp;roboty.</li>
+            </ul>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              QR kódy</h3>
+            <p style="margin: 0 0 4px 0; color: var(--text-dim)">
+              dnes běžně v&nbsp;telefonech</p>
+            <ul class="custom-list" style="margin: 0">
+              <li>Detekce + ID, výborná podpora v&nbsp;OS.</li>
+              <li>Větší a&nbsp;hustší než AprilTag &mdash; menší dosah.</li>
+              <li>Vhodné, když přesnost není kritická.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="slide-grid-2 equal" style="margin-top: 10px;">
+          <div class="glass-card" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Co rozhoduje</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Velikost značky, vzdálenost a&nbsp;úhel kamery, počet ID, odolnost proti
+              částečnému zakrytí a&nbsp;kvalita tisku.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Proč markery přežívají</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Rychlost, spolehlivost, žádná databáze a&nbsp;přesnost. Markerless je lepší
+              pro velké scény a&nbsp;hezký zážitek, ale ne pro přesné ukotvení.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          ARToolKit a&nbsp;ARTag jsou historie, ale princip zůstal stejný &mdash; dnešní
+          standard se jmenuje AprilTag a&nbsp;ArUco. AprilTag vznikl v&nbsp;robotice a&nbsp;je
+          navržený tak, aby ho šlo detekovat velmi rychle a&nbsp;aby unesl několikanásobné
+          chyby v&nbsp;tisku nebo zakrytí. ArUco je jeho praktičtější varianta v&nbsp;OpenCV:
+          pár řádků kódu a&nbsp;máte detekci i&nbsp;odhad pózy. QR kódy jsou nejdostupnější,
+          ale pro AR jsou horší &mdash; jsou hustší, hůř se detekují na dálku a&nbsp;nebývají
+          navržené pro přesné rohy. Pro vývojáře platí: pokud jde o&nbsp;přesnost v&nbsp;malém
+          prostoru, AprilTag nebo ArUco; pokud jde o&nbsp;masový zážitek bez přípravy, markerless.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 15: NALEZENÍ POZICE A ROTACE KAMERY
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Odhad pózy</span>
+        <h2>Nalezení pozice a&nbsp;rotace kamery</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Známe <strong>pozici rohů v&nbsp;obraze</strong> z&nbsp;foťáku.</li>
+                <li>Známe <strong>vlastnosti foťáku</strong>: ohniskovou vzdálenost, rozlišení
+                  &mdash; vnitřní kalibraci.</li>
+                <li>Výpočet musí běžet <strong>real-time</strong>, pro každý snímek.</li>
+                <li><strong>PnP</strong>: EPnP nebo iterativní řešení; RANSAC proti špatným korespondencím.</li>
+                <li>U&nbsp;planárního cíle hrozí degenerace homografie &mdash; kontrolujte reprojekční chybu.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Ze čtyř korespondencí v&nbsp;rovině se spočítá <strong>homografie</strong>;
+                při známé kalibraci z&nbsp;ní rovnou vyjde <strong>poloha a&nbsp;natočení
+                  kamery</strong>. Obecně jde o&nbsp;úlohu <strong>PnP</strong> (perspective-n-point).</p>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Čím přesněji známe rohy, tím stabilněji obsah sedí &mdash; <strong>subpixelová
+                  přesnost</strong> detekce je proto důležitá.</p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_13_img_01.png"
+              alt="Schéma modelu dírkové komory: rovina obrazu, ohnisko, paprsky a objekt v prostoru"
+              style="width: 100%; max-height: none;" data-preview-image>
+            <div class="image-caption">Model kamery &mdash; z&nbsp;rohů v&nbsp;obraze k&nbsp;póze
+              v&nbsp;prostoru</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Od chvíle, kdy známe čtyři rohy značky v&nbsp;obraze, je to už jen geometrie.
+          Potřebujeme k&nbsp;tomu vnitřní parametry kamery &mdash; ohniskovou vzdálenost,
+          rozlišení a&nbsp;střed obrazu. Ty se získají kalibrací, dnes je často dodává výrobce.
+          Ze čtyř korespondencí se vypočítá homografie, která popisuje, jak se rovina značky
+          promítá do obrazu. Z&nbsp;homografie a&nbsp;známé kalibrace se rozloží poloha
+          a&nbsp;natočení kamery. Obecnější varianta je PnP &mdash; perspective-n-point &mdash;
+          kdy známe N&nbsp;bodů v&nbsp;prostoru i&nbsp;v&nbsp;obraze. Zásadní je, že výpočet
+          musí proběhnout pro každý snímek, takže se používají rychlé iterační metody. A&nbsp;protože
+          chyba v&nbsp;rohu se projeví jako chvění objektu, řeší se detekce na subpixelové
+          úrovni.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 16: KOMPLIKACE
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Co selhává</span>
+        <h2>Komplikace: kdy marker přestane fungovat</h2>
+        <div class="mini-grid" style="margin-top: 6px;">
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_01.png"
+              alt="Ruka zakrývá část černé značky na papíře" data-preview-image>
+            <div class="image-caption">Překrytí &mdash; část značky zmizí pod rukou</div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_02.png"
+              alt="Značka na papíře držená v ruce, snímek je mírně neostrý" data-preview-image>
+            <div class="image-caption">Rozostření &mdash; značka není v&nbsp;ohnisku</div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_03.png"
+              alt="Tmavá fotografie značky s velmi nízkým kontrastem" data-preview-image>
+            <div class="image-caption">Málo světla &mdash; prahování selže</div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_04.png"
+              alt="Ruka drží modrý průsvitný arch nad bílým papírem se značkou" data-preview-image>
+            <div class="image-caption">Barevné zabarvení a&nbsp;nerovnoměrné osvětlení</div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_05.png"
+              alt="Značka s výrazným odleskem a přeexponovanou bílou plochou" data-preview-image>
+            <div class="image-caption">Odlesky &mdash; přeexponovaná místa</div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_14_img_06.png"
+              alt="Strop pokrytý desítkami čtvercových značek v pravidelné mřížce" data-preview-image>
+            <div class="image-caption">Markery musí být v&nbsp;prostředí fyzicky umístěné</div>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 10px; padding: 8px 16px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.4">
+            Marker musí být <strong>celý vidět</strong>, <strong>ostrý</strong>, s&nbsp;dostatečným
+            <strong>kontrastem</strong> &mdash; a&nbsp;<strong>v&nbsp;reálném světě prostě
+              nejsou</strong>. Přidejte motion blur, rolling shutter a&nbsp;AF hunting; pomáhá lock focus/exposure
+            a&nbsp;fúze s&nbsp;IMU. Proto se přechází k&nbsp;přirozeným prvkům scény.
+          </p>
+        </div>
+        <aside class="notes">
+          Marker tracking vypadá robustně, dokud se nepodíváte na skutečné podmínky. Překrytí
+          rukou, rozostření, slabé nebo naopak přeexponované světlo, odlesky na lesklém papíře,
+          šum v&nbsp;kameře a&nbsp;nesprávná detekce obrysu &mdash; to všechno rozbije výpočet
+          homografie. Zvlášť citlivé je to na částečné překrytí: jakmile zmizí jeden roh,
+          poloha přestane být určená. A&nbsp;je tu ještě jeden problém, který nejde vyřešit
+          algoritmem: v&nbsp;běžném světě žádné markery nejsou. Někdo je musí vytisknout
+          a&nbsp;nalepit, což je v&nbsp;muzeu nebo ve výrobě možné, ale na ulici ne. Právě
+          proto se výzkum posunul k&nbsp;přirozeným prvkům scény, které tam už jsou.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 17: TRACKOVÁNÍ BEZ MARKERU
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Bez markeru</span>
+        <h2>Tracking bez markeru</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Přirozené významné body</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Hrany</strong> &mdash; přechody mezi plochami.</li>
+                <li><strong>Textury</strong> &mdash; lokální vzory na povrchu.</li>
+                <li><strong>Rohy</strong> &mdash; místa, kde se stýkají dvě hrany.</li>
+                <li><strong>Harris / Shi-Tomasi</strong> a&nbsp;<strong>KLT</strong> &mdash; body lze sledovat
+                  i&nbsp;bez deskriptoru.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Právě <strong>rohy</strong> jsou nejcennější: jsou jednoznačné v&nbsp;obou
+                směrech, takže je lze spolehlivě najít i&nbsp;při posunu kamery.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Problém: na hladké bílé stěně nebo na obloze <strong>žádné body nejsou</strong>
+                &mdash; tracking ztratí oporu.</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_16_img_01.jpg"
+                alt="Stůl s banánem a plechovkou, ve scéně jsou vyznačené detekované body a překrytý virtuální obsah"
+                style="max-height: 138px;" data-preview-image>
+              <div class="image-caption">Body na skutečných předmětech &mdash; banán, plechovka,
+                hrana stolu</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_16_img_02.jpg"
+                alt="Telefon zobrazující rozšířenou realitu nad skutečnou knihovnou"
+                style="max-height: 138px; object-position: center 30%;" data-preview-image>
+              <div class="image-caption">Tracking bez značek &mdash; scéna sama poskytuje body</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Bez markeru se pracuje s&nbsp;tím, co je ve scéně přirozeně. Nejužitečnější jsou
+          rohy, protože jsou lokalizovatelné v&nbsp;obou směrech &mdash; na rozdíl od hrany,
+          která je jednoznačná jen napříč. Detektor proto hledá místa, kde se mění jas v&nbsp;obou
+          osách. Textury a hrany pak pomáhají popsat okolí bodu, aby se dalo poznat, že jde
+          pořád o&nbsp;ten samý bod. Zásadní omezení je fyzikální: na hladké bílé stěně, na
+          obloze nebo na lesklém povrchu žádné použitelné body nejsou. To je důvod, proč se
+          AR aplikace snaží nasměrovat uživatele na scénu s&nbsp;dostatkem textury, a&nbsp;proč
+          se v&nbsp;takových místech přidávají inerciální senzory nebo hloubkové kamery.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 18: POMOCÍ VÝZNAMNÝCH BODŮ
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Pipeline</span>
+        <h2>Tracking pomocí významných bodů</h2>
+        <div class="slide-grid-2" style="margin-top: 0; align-items: start;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Většina knihoven v&nbsp;současnosti.</li>
+                <li>Body se detekují <strong>každý snímek</strong>.</li>
+                <li>Výhodné: <strong>tracking i&nbsp;detekce</strong> bodů probíhá současně.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Když se párování nepovede, systém to pozná &mdash; a&nbsp;může se vrátit
+                k&nbsp;detekci. Tracking je tak <strong>samoopravný</strong>.</p>
+            </div>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 10px 14px;">
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Klíčové je <strong>množství a kvalita</strong> bodů: čím víc jich je a&nbsp;čím
+              jsou lépe rozložené po scéně, tím stabilnější odhad pózy. Bez keyframů, RANSAC a&nbsp;správy mapy se chyba
+              kumuluje.</p>
+          </div>
+        </div>
+
+        <div class="pipeline">
+          <div class="pipe-step">
+            <div class="pipe-title">Fotka</div>
+            <div class="pipe-desc">snímek z&nbsp;kamery</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Detekce bodů</div>
+            <div class="pipe-desc">FAST, Harris</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Deskriptory</div>
+            <div class="pipe-desc">SIFT, ORB</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Matching</div>
+            <div class="pipe-desc">párování popisů</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Filtrování</div>
+            <div class="pipe-desc">RANSAC, špatné shody</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Odhad pózy</div>
+            <div class="pipe-desc">poloha + rotace</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Výsledek</div>
+            <div class="pipe-desc">ukotvení scény</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Tohle je páteř většiny moderních trackerů. Z&nbsp;každého snímku se nejdřív detekují
+          významné body, pak se každý bod popíše vektorem &mdash; deskriptorem &mdash; který
+          zachycuje okolí bodu. Následuje párování: hledáme body, jejichž popisy si jsou
+          podobné. Mezi tisíci kandidátů je ale vždy část chybných, proto přichází filtrování,
+          typicky RANSAC, který najde konzistentní geometrii a&nbsp;odřízne odlehlé shody.
+          Z&nbsp;ověřených korespondencí se nakonec spočítá poloha a&nbsp;rotace kamery.
+          Důležité je, že celý cyklus běží pro každý snímek &mdash; není to jednorázová
+          inicializace. Právě proto se tracking a&nbsp;detekce v&nbsp;praxi prolínají: systém
+          body znovu najde a&nbsp;ověří, místo aby slepě věřil předchozímu odhadu.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 19: VÝZNAMNÉ BODY — FAST
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Detektory</span>
+        <h2>Významné body a&nbsp;detektor FAST</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Záleží na <strong>detektoru</strong> &mdash; ne každý bod je stejně dobrý.</li>
+                <li><strong>FAST</strong> &mdash; Features from Accelerated Segment Test.</li>
+                <li>Cíl: <strong>získat body</strong> a&nbsp;pak je <strong>popsat</strong>
+                  deskriptorem.</li>
+                <li>FAST-9/12, non-max suppression, pyramida; <strong>ORB</strong> = oriented FAST + rotated BRIEF.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                FAST testuje kruh 16 pixelů kolem kandidáta: pokud je dostatek sousedů výrazně
+                světlejších nebo tmavších než střed, jde o&nbsp;<strong>roh</strong>.</p>
+            </div>
+            <a class="video-card" href="https://www.youtube.com/watch?v=pJ2xSrIXy_s" target="_blank"
+              rel="noopener noreferrer" style="margin-top: 10px; padding: 8px 14px;">
+              <div class="video-icon">&#9654;</div>
+              <div class="video-details">
+                <div class="video-title">Významné body &mdash; vysvětlení (YouTube)</div>
+                <div class="video-url">youtube.com/watch?v=pJ2xSrIXy_s</div>
+              </div>
+            </a>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_18_img_02.jpg"
+                alt="Okno 16×16 pixelů s hodnotami jasu a vyznačeným rohovým bodem"
+                style="width: 100%; max-height: none;" data-preview-image>
+              <div class="image-caption">Okno 16&times;16 &mdash; z&nbsp;okolí bodu se počítá
+                odezva</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_18_img_01.jpg"
+                alt="Dva pohledy na 3D model s modrými kroužky označujícími detekované rohové body"
+                style="width: 100%; max-height: none;" data-preview-image>
+              <div class="image-caption">Detekované rohy na modelu &mdash; stabilní body pro
+                párování</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Ne každý pixel je pro tracking užitečný. Plocha s&nbsp;konstantním jasem se dá
+          v&nbsp;obrazu posunout kamkoli a&nbsp;nevypadá jinak; hrana je jednoznačná jen
+          jedním směrem. Roh je jednoznačný ve dvou směrech, a&nbsp;proto je nejlepší. FAST
+          k&nbsp;tomu používá jednoduchý test: vezme kruh šestnácti pixelů kolem kandidáta
+          a&nbsp;ptá se, jestli je souvislý úsek dostatečně světlejší nebo tmavší než střed.
+          Pokud ano, je to roh. Algoritmus je extrémně rychlý právě proto, že nepočítá žádné
+          derivace ani konvoluce &mdash; jen porovnává jas. Nemá ale orientaci ani měřítko,
+          takže se doplňuje deskriptorem, který tyto informace dodá. V&nbsp;praxi se používá
+          FAST v&nbsp;ORB nebo Harris v&nbsp;dalších knihovnách.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 20: DESKRIPTORY — SIFT
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Deskriptory</span>
+        <h2>Deskriptory: SIFT</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+                Scale-invariant feature transform</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Nalezené body je nutné <strong>popsat</strong>.</li>
+                <li>„Laplacián“ (derivace obrazu) v&nbsp;<strong>různých měřítkách</strong>.</li>
+                <li>Orientace z&nbsp;<strong>gradientu</strong> (36 hodnot).</li>
+                <li>Výsledný deskriptor: <strong>128 čísel</strong> (4&times;4&times;8).</li>
+                <li>SIFT patent vypršel 2020 &mdash; dnes SURF/ORB/AKAZE a&nbsp;učené metody (další slide).</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                SIFT je <strong>invariantní vůči měřítku a&nbsp;rotaci</strong> &mdash; proto
+                vydrží, když se kamera přiblíží nebo otočí. Je ale výpočetně dražší než ORB.</p>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+              <a class="video-card" href="https://youtu.be/E5cyffF7DNo?t=9" target="_blank" rel="noopener noreferrer"
+                style="margin-top: 0; padding: 6px 12px; flex: 1;">
+                <div class="video-icon" style="width: 28px; height: 28px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">SIFT &mdash; princip</div>
+                </div>
+              </a>
+              <a class="video-card" href="https://www.youtube.com/watch?v=1Qf5Qew5zSU" target="_blank"
+                rel="noopener noreferrer" style="margin-top: 0; padding: 6px 12px; flex: 1;">
+                <div class="video-icon" style="width: 28px; height: 28px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">SIFT &mdash; ukázka</div>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; align-items: flex-start; width: 100%;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_19_img_01.jpg"
+                alt="Sada obrázků tváře v různých úrovních rozostření tvořících škálovací pyramidu"
+                style="max-height: 300px;" data-preview-image>
+              <div class="image-caption">Scale space &mdash; obraz v&nbsp;různých
+                měřítkách</div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0;">
+              <div class="image-showcase">
+                <img src="../bordel/images-pvr/11_registrace/slide_19_img_02.jpg"
+                  alt="Schéma: okno 16×16 se rozdělí na podobrazy a z každého se spočítá histogram směrů"
+                  style="width: 100%;" data-preview-image>
+                <div class="image-caption">Deskriptor &mdash; histogramy směrů</div>
+              </div>
+              <div class="image-showcase">
+                <img src="../bordel/images-pvr/11_registrace/slide_19_img_03.jpg"
+                  alt="Schéma přiřazení orientace: mřížka gradientů přechází do histogramu osmi směrů"
+                  style="width: 100%;" data-preview-image>
+                <div class="image-caption">Orientace bodu z&nbsp;gradientů</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Detektor nám dá souřadnice bodů, ale to pro párování nestačí &mdash; potřebujeme
+          popsat, jak bod vypadá ve svém okolí. SIFT to dělá ve dvou krocích. Nejprve vytvoří
+          škálový prostor: obraz postupně rozmazává a&nbsp;zmenšuje a&nbsp;hledá extrémy
+          Laplaciánu, takže najde body, které vydrží změnu měřítka. Potom každému bodu přiřadí
+          dominantní orientaci z&nbsp;histogramu gradientů &mdash; tím se descriptor otočí
+          do soustavy bodu a&nbsp;stane se invariantní vůči rotaci. Nakonec okolí bodu rozdělí
+          na mřížku 4&times;4 podobrazů a&nbsp;v&nbsp;každém spočítá histogram osmi směrů;
+          dohromady 128 čísel. Výsledek je velmi robustní, ale drahý. V&nbsp;mobilní AR se proto
+          častěji používá ORB, který je řádově rychlejší a&nbsp;pro tracking dost dobrý.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 21: UČENÉ PŘÍZNAKY
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Učené metody</span>
+        <h2>Učené příznaky a&nbsp;matching</h2>
+        <div class="slide-grid-4" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              SuperPoint</h3>
+            <p style="margin: 0 0 3px 0; color: var(--text-dim)">2018</p>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Detektor i&nbsp;deskriptor v&nbsp;jedné neuronové síti.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              SuperGlue</h3>
+            <p style="margin: 0 0 3px 0; color: var(--text-dim)">2020</p>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Graph neural network pro párování; nahrazuje ratio test.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              LoFTR &amp; LightGlue</h3>
+            <p style="margin: 0 0 3px 0; color: var(--text-dim)">2021 / 2023</p>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Detector-free matching; LightGlue je rychlá varianta SuperGlue.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              XFeat</h3>
+            <p style="margin: 0 0 3px 0; color: var(--text-dim)">2024</p>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Lehká varianta pro mobil a&nbsp;edge zařízení.</p>
+          </div>
+        </div>
+
+        <div class="slide-grid-2 equal" style="margin-top: 10px;">
+          <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Kdy se vyplatí</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Slabá textura, velké změny světla, široká baseline, noční scény. Nasazení:
+              AR cloud, VPS, relokalizace, fotogrammetrie.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              SIFT zůstává baseline</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Pro výuku a&nbsp;měření je pořád referencí. Učené metody jsou nadstavba, ne
+              náhrada principů &mdash; a&nbsp;na mobilu se často kombinují s&nbsp;klasickými.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Od roku 2018 se v&nbsp;párování obrazů prosadily neuronové sítě. SuperPoint nahradil
+          ručně navržený detektor i&nbsp;deskriptor jednou sítí, SuperGlue přinesl učení
+          párování místo prostého porovnávání vektorů a&nbsp;LoFTR ukázal, že se obejde i&nbsp;bez
+          detektoru. LightGlue je praktická rychlá varianta a&nbsp;XFeat cílí na mobil.
+          Pro výuku je důležité, že principy zůstávají: najít body, popsat je, spárovat
+          a&nbsp;ověřit geometricky. Učené metody mění jen to, jak se body hledají a&nbsp;jak
+          se měří podobnost. V&nbsp;praxi se nasazují tam, kde klasické metody selhávají &mdash;
+          slabá textura, noc, velké změny pohledu &mdash; a&nbsp;často jako součást cloudu
+          nebo VPS, kde je dost výkonu.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 22: MODEL-BASED A EDGE-BASED
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Model a hrany</span>
+        <h2>Edge-based a&nbsp;model-based tracking</h2>
+        <div class="slide-grid-2" style="margin-top: 2px;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                Detekce hran &mdash; RAPiD</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>Model se promítne do obrazu, hrany se hledají v&nbsp;okolí predikce.</li>
+                <li>Nepotřebuje texturu &mdash; stačí <strong>obrys</strong>.</li>
+                <li>Vhodné pro hladké průmyslové objekty a&nbsp;díly.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 6px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+                Známý 3D model &mdash; OpenTL</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li>CAD model dává představu o&nbsp;tvaru, ne jen o&nbsp;bodech v&nbsp;rovině.</li>
+                <li>Dnes: <strong>Vuforia Model Targets</strong>, ARKit object tracking
+                  (<code>ARReferenceObject</code>).</li>
+                <li>Stabilní ukotvení z&nbsp;jednoho pohledu &mdash; ideální pro servis a&nbsp;montáž.</li>
+              </ul>
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 6px;">
+              <a class="video-card" href="https://www.youtube.com/watch?v=Z1J0VLizVDs" target="_blank"
+                rel="noopener noreferrer" style="margin-top: 0; padding: 5px 10px; flex: 1;">
+                <div class="video-icon" style="width: 26px; height: 26px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">RAPiD &mdash; hrany</div>
+                </div>
+              </a>
+              <a class="video-card" href="https://www.youtube.com/watch?v=laiykNbPkgg" target="_blank"
+                rel="noopener noreferrer" style="margin-top: 0; padding: 5px 10px; flex: 1;">
+                <div class="video-icon" style="width: 26px; height: 26px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">OpenTL &mdash; model</div>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_20_img_01.png"
+                alt="Dva snímky scény s bílým drátěným obrysem modelu překrytým přes skutečné objekty"
+                style="max-height: 120px;" data-preview-image>
+              <div class="image-caption">RAPiD &mdash; hrany modelu kopírují objekt</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_21_img_01.png"
+                alt="Šest panelů ukazujících model, vizuální zpracování, lokalizaci, sledování lidí a obličeje"
+                style="max-height: 120px;" data-preview-image>
+              <div class="image-caption">OpenTL &mdash; sledování známého modelu</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Edge-based a&nbsp;model-based tracking řeší situaci, kdy objekt nemá dost textury
+          na&nbsp;významné body. RAPiD promítne hrany známého modelu do obrazu a&nbsp;podél
+          normál hledá skutečné hrany; podle jejich posunu opraví pózu. OpenTL jde dál
+          a&nbsp;pracuje s&nbsp;celým 3D modelem &mdash; uživatel označí body na modelu
+          a&nbsp;systém je sleduje. Dnes tyto principy najdete ve Vuforia Model Targets nebo
+          v&nbsp;ARKit object trackingu. Výhoda je, že to funguje na hladkých dílech a&nbsp;ve
+          výrobě; nevýhoda je potřeba CAD modelu a&nbsp;dobrého počátečního odhadu.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 23: MARKER VS BEZ MARKERU
+           ========================================== -->
+      <section>
+        <span class="slide-category">Optické &bull; Srovnání</span>
+        <h2>Marker vs. bez markeru</h2>
+        <div class="slide-grid-2">
+          <table class="comparison-table" style="font-size: 0.7em; margin: 0;">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Marker</th>
+                <th>Bez markeru</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Referenční data</strong></td>
+                <td>žádná databáze &mdash; stačí značka</td>
+                <td>klíčové body v&nbsp;databázi zařízení</td>
+              </tr>
+              <tr>
+                <td><strong>Viditelnost</strong></td>
+                <td>marker musí být celý vidět</td>
+                <td>funguje i&nbsp;když není celý vidět</td>
+              </tr>
+              <tr>
+                <td><strong>Kódování</strong></td>
+                <td>ID + oprava chyb (AprilTag)</td>
+                <td>deskriptory bodů</td>
+              </tr>
+              <tr>
+                <td><strong>Na první pohled</strong></td>
+                <td>markery jsou lehce vidět</td>
+                <td>body nemusí být lehké poznat okem</td>
+              </tr>
+              <tr>
+                <td><strong>Nároky na HW</strong></td>
+                <td>nízké</td>
+                <td>vyšší</td>
+              </tr>
+              <tr>
+                <td><strong>Příprava prostředí</strong></td>
+                <td>nutné mít připravené markery</td>
+                <td>stačí přirozené prvky</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_13_img_02.jpg"
+              alt="Přehled rodin značek: ARToolKit, ARTag a ARToolKit Plus s různými vzory"
+              style="width: 100%; max-height: none;" data-preview-image>
+            <div class="image-caption">Rodiny markerů &mdash; ARToolKit, ARTag, ARToolKit&nbsp;Plus</div>
+          </div>
+        </div>
+        <aside class="notes">
+          Srovnání je vlastně jednoduché: marker je nejlevnější a&nbsp;nejrobustnější řešení,
+          ale musí být fyzicky ve scéně a&nbsp;musí být celý vidět. To je v&nbsp;muzeu nebo
+          ve výrobní hale proveditelné; na ulici nebo v&nbsp;bytě zákazníka ne. Bez markeru
+          přináší svobodu &mdash; stačí přirozené prvky, které tam jsou &mdash; ale za cenu
+          vyšších nároků na hardware, větší databáze a&nbsp;větší náchylnosti k&nbsp;selhání
+          na neatraktivních površích. V&nbsp;praxi se často obě metody kombinují: marker pro
+          rychlou inicializaci a&nbsp;přesné ukotvení, přirozené body pro plynulé sledování,
+          když marker zmizí z&nbsp;obrazu.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 24: TRACKING V NEZNÁMÉM PROSTŘEDÍ
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Problém</span>
+        <h2>Tracking v&nbsp;neznámém prostředí</h2>
+        <div class="slide-grid-2 equal">
+          <div class="glass-card" style="padding: 14px 18px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+              Co dělat, když scénu neznáme?</h3>
+            <ul class="custom-list" style="margin: 0">
+              <li>Největší problém <strong>mobilní robotiky</strong>.</li>
+              <li>Snaha <strong>zmapovat a&nbsp;rozpoznat okolí</strong>.</li>
+              <li><strong>Relokalizace</strong>, loop closure, „kidnapped robot“.</li>
+              <li>Není k&nbsp;dispozici model ani databáze bodů.</li>
+              <li>SLAM vs. SfM vs. VIO; mapy: feature, dense, TSDF, mesh.</li>
+            </ul>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 18px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 4px">
+              Metoda SLAM</h3>
+            <p style="margin: 0 0 4px 0; color: var(--text-muted); line-height: 1.42">
+              <strong>Simultaneously Localize And Map</strong> &mdash; zjistit pozici kamery
+              <em>a&nbsp;přitom</em> postavit mapu okolí.
+            </p>
+            <ul class="custom-list" style="margin: 0">
+              <li><strong>Mapping</strong> &mdash; sestavit mapu prostředí.</li>
+              <li><strong>Lokalizace</strong> &mdash; navigace pomocí mapy, relativní poloha.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 12px; padding: 10px 18px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            Je to <strong>slepice a&nbsp;vejce</strong>: polohu potřebujeme znát, abychom mohli
+            stavět mapu &mdash; a&nbsp;mapu potřebujeme, abychom mohli určit polohu. SLAM řeší
+            obojí <strong>současně</strong>.
+          </p>
+        </div>
+        <aside class="notes">
+          Dosud jsme vždycky něco věděli předem: umístění markeru, podobu objektu nebo model.
+          Jenže robot nebo telefon v&nbsp;neznámé místnosti neví nic. Přesně to je problém,
+          který musela vyřešit mobilní robotika &mdash; a&nbsp;stejný problém má AR, když
+          uživatel přijde do nového prostředí. SLAM ho řeší elegantně: z&nbsp;pohybu bodů
+          v&nbsp;obraze současně odhaduje trajektorii kamery i&nbsp;strukturu scény. Je to
+          typický problém kuřete a&nbsp;vejce, protože obě neznámé jsou svázané. Řeší se
+          iterativně: z&nbsp;hrubého odhadu se postaví hrubá mapa, z&nbsp;ní se zpřesní poloha
+          a&nbsp;ze zpřesněné polohy zase mapa. Na tom stojí dnešní world tracking v&nbsp;ARKitu
+          i&nbsp;v&nbsp;ARCore.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 25: VISUAL SLAM
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Visual</span>
+        <h2>Visual SLAM</h2>
+        <div class="slide-grid-2" style="margin-top: 2px;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 9px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Lokalizace a&nbsp;mapování <strong>pomocí dat z&nbsp;kamery</strong>.</li>
+                <li>Zhruba od roku <strong>1986</strong> &mdash; kamera + senzory (laser, gyro&hellip;).</li>
+                <li><strong>Visual SLAM</strong> &mdash; využití pouze kamery; mono nebo stereo.</li>
+                <li><strong>MonoSLAM (2007)</strong> &mdash; Davison; <strong>PTAM (2007)</strong>
+                  &mdash; keyframes + bundle adjustment.</li>
+              </ul>
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 6px;">
+              <a class="video-card" href="https://www.youtube.com/watch?v=g2SFJGDz9cQ" target="_blank"
+                rel="noopener noreferrer" style="margin-top: 0; padding: 5px 10px; flex: 1;">
+                <div class="video-icon" style="width: 26px; height: 26px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">Kudan Mono SLAM</div>
+                </div>
+              </a>
+              <a class="video-card" href="https://www.youtube.com/watch?v=saUE7JHU3P0" target="_blank"
+                rel="noopener noreferrer" style="margin-top: 0; padding: 5px 10px; flex: 1;">
+                <div class="video-icon" style="width: 26px; height: 26px">&#9654;</div>
+                <div class="video-details">
+                  <div class="video-title">MonoSLAM</div>
+                </div>
+              </a>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 6px; padding: 8px 14px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+                Přímé metody: LSD-SLAM / DSO</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+                Bez významných bodů, z&nbsp;intenzity obrazu; generují hloubkovou mapu a&nbsp;zvládají
+                velké scény. Dnes spíš výzkumná větev &mdash;
+                <a class="video-url" href="https://www.youtube.com/watch?v=GnuQzP3gty4" target="_blank"
+                  rel="noopener noreferrer">ukázka</a>.
+              </p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_24_img_01.png"
+                alt="Schéma multiview geometrie: tři pozice kamery a společný 3D bod" style="max-height: 118px;"
+                data-preview-image>
+              <div class="image-caption">Multiview geometrie &mdash; stejný bod z&nbsp;několika
+                pohledů</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_24_img_02.jpg"
+                alt="Barevná hustá rekonstrukce místnosti získaná z kamery" style="max-height: 118px;"
+                data-preview-image>
+              <div class="image-caption">Výstup SLAM &mdash; rekonstrukce scény</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Visual SLAM znamená, že jediným senzorem je kamera. Historicky se SLAM dělal
+          s&nbsp;laserovými skenery a&nbsp;gyroskopy &mdash; přesně, ale draze. S&nbsp;výkonem
+          počítačů se ukázalo, že stačí obraz. Průlom přišel v&nbsp;roce 2007: MonoSLAM Andrewa
+          Davisona ukázal tracking v&nbsp;malém prostoru a&nbsp;PTAM přišel s&nbsp;keyframes
+          a&nbsp;bundle adjustmentem. Rozdíl mono/stereo je v&nbsp;tom, jak se získává hloubka:
+          stereo ji změří z&nbsp;posunu kamer, mono ji odhaduje z&nbsp;pohybu. Mono je levnější,
+          ale má problémy se skutečným měřítkem. Přímé metody jako LSD-SLAM a&nbsp;DSO jdou
+          jinou cestou &mdash; nepoužívají významné body, ale intenzitu obrazu; dobře fungují
+          na slabé textuře, ale hůř snášejí změny světla. V&nbsp;produktech dnes převažují
+          feature-based systémy, přímé metody zůstávají ve výzkumu.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 26: ALGORITMUS SLAM
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Princip</span>
+        <h2>Algoritmus SLAM</h2>
+        <div class="slide-grid-2">
+          <div class="slide-grid-2 equal" style="grid-template-columns: 1fr; gap: 8px;">
+            <div class="glass-card" style="padding: 10px 14px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                1. Sledování bodů</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Stejné významné body ve scéně v&nbsp;několika snímcích za sebou.</p>
+            </div>
+            <div class="glass-card" style="padding: 10px 14px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                2. Triangulace</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Z&nbsp;pozic bodů v&nbsp;obraze se spočítá jejich poloha ve <strong>3D</strong>.</p>
+            </div>
+            <div class="glass-card" style="padding: 10px 14px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                3. Odhad pózy kamery</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Podle umístění a&nbsp;pohybu bodů se vypočítá poloha a&nbsp;rotace kamery.</p>
+            </div>
+            <div class="glass-card accent-emerald" style="padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                4. Mapa scény</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Větší množství bodů dá i&nbsp;informaci o&nbsp;<strong>struktuře prostředí</strong>.</p>
+            </div>
+          </div>
+
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_25_img_01.jpg"
+              alt="Dva snímky scény s červeně vyznačenými sledovanými body a trajektoriemi"
+              style="width: 100%; max-height: none;" data-preview-image>
+            <div class="image-caption">Sledované body v&nbsp;několika snímcích &mdash; základ
+              triangulace</div>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 8px; padding: 8px 16px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.4">
+            Cyklus doplňuje <strong>bundle adjustment</strong>, keyframes a&nbsp;<strong>loop
+              closure</strong> &mdash; bez nich se chyba v&nbsp;čase kumuluje.
+          </p>
+        </div>
+        <aside class="notes">
+          SLAM stojí na čtyřech krocích, které se neustále opakují. Nejprve je potřeba najít
+          stejné body v&nbsp;několika po sobě jdoucích snímcích &mdash; tomu se říká sledování
+          nebo data association. Z&nbsp;jejich posunů mezi pohledy se triangulací spočítá
+          hloubka, takže z&nbsp;2D bodů vzniknou 3D body. Když máme dost 3D bodů a&nbsp;jejich
+          obrazů, můžeme naopak zpřesnit polohu a&nbsp;rotaci kamery. A&nbsp;nakonec: čím víc
+          bodů a&nbsp;čím delší trajektorii máme, tím přesnější mapa prostředí vzniká. Celý
+          cyklus běží v&nbsp;reálném čase a&nbsp;výsledkem je jak trajektorie kamery, tak
+          mrak bodů &mdash; mapa scény. Právě ten mrak bodů používá AR systém k&nbsp;tomu, aby
+          věděl, kde je podlaha, stěna nebo překážka.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 27: MODERNÍ SLAM
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Moderní systémy</span>
+        <h2>Moderní SLAM: od PTAM k&nbsp;ORB-SLAM3</h2>
+        <div class="slide-grid-2" style="margin-top: 4px;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div class="glass-card" style="padding: 8px 14px;">
+              <span style="font-family: var(--font-mono); font-size: 0.7em; color: var(--accent-cyan);">2007</span>
+              <strong style="font-size: 0.84em; margin-left: 6px;">PTAM</strong>
+              <span style="font-size: 0.74em; color: var(--text-muted);"> &mdash; keyframes
+                a&nbsp;bundle adjustment v&nbsp;reálném čase.</span>
+            </div>
+            <div class="glass-card" style="padding: 8px 14px;">
+              <span style="font-family: var(--font-mono); font-size: 0.7em; color: var(--accent-cyan);">2015</span>
+              <strong style="font-size: 0.84em; margin-left: 6px;">ORB-SLAM</strong>
+              <span style="font-size: 0.74em; color: var(--text-muted);"> &mdash; ORB
+                příznaky, loop closure, relokalizace.</span>
+            </div>
+            <div class="glass-card" style="padding: 8px 14px;">
+              <span style="font-family: var(--font-mono); font-size: 0.7em; color: var(--accent-cyan);">2017</span>
+              <strong style="font-size: 0.84em; margin-left: 6px;">ORB-SLAM2</strong>
+              <span style="font-size: 0.74em; color: var(--text-muted);"> &mdash; mono, stereo
+                i&nbsp;RGB-D; otevřený standard pro výzkum.</span>
+            </div>
+            <div class="glass-card" style="padding: 8px 14px;">
+              <span style="font-family: var(--font-mono); font-size: 0.7em; color: var(--accent-cyan);">2018</span>
+              <strong style="font-size: 0.84em; margin-left: 6px;">VINS-Mono</strong>
+              <span style="font-size: 0.74em; color: var(--text-muted);"> &mdash; vizuálně
+                inerciální odometrie pro drony a&nbsp;roboty.</span>
+            </div>
+            <div class="glass-card accent-emerald" style="padding: 8px 14px;">
+              <span style="font-family: var(--font-mono); font-size: 0.7em; color: var(--accent-emerald);">2021</span>
+              <strong style="font-size: 0.84em; margin-left: 6px;">ORB-SLAM3</strong>
+              <span style="font-size: 0.74em; color: var(--text-muted);"> &mdash; IMU, multi-map,
+                robustní relokalizace.</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="glass-card accent-purple" style="padding: 12px 16px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+                Co mají společného</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Keyframes</strong> &mdash; ne každý snímek.</li>
+                <li><strong>Bundle adjustment</strong> / pose graph.</li>
+                <li><strong>Loop closure</strong> a&nbsp;relokalizace.</li>
+                <li><strong>Správa mapy</strong> &mdash; culling, merge.</li>
+              </ul>
+            </div>
+            <div class="glass-card" style="margin-top: 8px; padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                Prakticky</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                ORB-SLAM3 běží na robotických platformách (Jetson), ne na běžném telefonu
+                &mdash; tam máte uzavřené ARKit/ARCore. Pro vývoj je dobré znát principy
+                a&nbsp;umět je měřit.</p>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Když se řekne SLAM, student si dnes představí ORB-SLAM. Cesta k&nbsp;němu vede přes
+          PTAM z&nbsp;roku 2007, který jako první ukázal, že se dají v&nbsp;reálném čase
+          udržovat keyframes a&nbsp;dělat bundle adjustment na běžném počítači. ORB-SLAM
+          v&nbsp;roce 2015 přidal ORB příznaky, správu mapy, loop closure a&nbsp;relokalizaci;
+          verze 2 přinesla stereo a&nbsp;RGB-D, verze 3 zvládá IMU a&nbsp;více map. Paralelně
+          vznikaly vizuálně inerciální systémy jako VINS-Mono pro drony. Společné jim je,
+          že nejde jen o&nbsp;triangulaci bodů, ale o&nbsp;kompletní systém: výběr keyframů,
+          optimalizace, detekce smyček a&nbsp;schopnost vrátit se do ztracené mapy. To je
+          rozdíl mezi učebnicovým algoritmem a&nbsp;produkčním SLAM.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 28: VYUŽITÍ SLAM
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Praxe</span>
+        <h2>Využití SLAM</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Tracking kamery v&nbsp;AR</strong> &mdash; world tracking.</li>
+                <li><strong>Lokalizace autonomních robotů a&nbsp;aut</strong>.</li>
+                <li><strong>Navigace</strong> v&nbsp;reálném světě.</li>
+                <li><strong>Rekonstrukce 3D scény</strong> nebo objektu.</li>
+                <li><strong>VPS a&nbsp;AR cloud</strong> &mdash; persistentní mapy.</li>
+                <li><strong>Digital twins</strong> a&nbsp;robotika.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Omezení</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Scéna musí být <strong>nehybná</strong>. Nehodí se pro tracking lidí, gest
+                ani pohyblivých předmětů &mdash; ty by rozbily model prostředí.</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 7px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_27_img_01.jpg"
+                alt="Barevná rekonstrukce scény s mrakem bodů a vyznačenou trajektorií kamery" style="max-height: 92px;"
+                data-preview-image>
+              <div class="image-caption">Rekonstrukce scény z&nbsp;kamery</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_27_img_02.jpg"
+                alt="Hustá barevná hloubková mapa stolu s předměty" style="max-height: 92px;" data-preview-image>
+              <div class="image-caption">Hustá hloubková mapa</div>
+            </div>
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_27_img_03.jpg"
+                alt="Mrak barevných bodů tvořící 3D model místnosti" style="max-height: 92px;" data-preview-image>
+              <div class="image-caption">3D mrak bodů &mdash; mapa prostředí</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          SLAM má dnes mnohem širší využití než jen AR. Autonomní roboti a&nbsp;auta ho používají
+          k&nbsp;tomu, aby věděli, kde jsou a&nbsp;kudy jet. Drony díky němu létají v&nbsp;prostorách
+          bez GPS. AR ho používá pro world tracking: telefon si během pár sekund postaví hrubou
+          mapu okolí a&nbsp;virtuální obsah se v&nbsp;ní drží. Zásadní omezení ale je:
+          SLAM předpokládá, že se scéna nehýbe. Když se v&nbsp;záběru prochází člověk, systém
+          ho buď ignoruje, nebo se rozpadne. Proto se pro tracking lidí a&nbsp;gest používají
+          jiné metody &mdash; obličejové modely, sledování kloubů nebo neuronové sítě. V&nbsp;AR
+          se oba přístupy kombinují: SLAM drží svět, samostatné modely drží objekty, které se
+          hýbou.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 29: RELOKALIZACE A VPS
+           ========================================== -->
+      <section>
+        <span class="slide-category">SLAM &bull; Relokalizace</span>
+        <h2>Relokalizace, VPS a&nbsp;sdílené kotvy</h2>
+        <div class="slide-grid-3" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 3px">
+              Relokalizace</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Tracking se ztratí nebo aplikace startuje znovu. Systém rozpozná místo
+              z&nbsp;aktuálního snímku vůči mapě a&nbsp;vrátí se na stejné souřadnice.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 3px">
+              VPS &mdash; visual positioning</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Mapa města nebo budovy v&nbsp;cloudu. Příklady: ARCore Geospatial API,
+              Niantic Lightship VPS, Immersal.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 3px">
+              Sdílené kotvy</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Více zařízení v&nbsp;jednom souřadnicovém systému &mdash; multi-user AR.
+              Cloud anchors: u&nbsp;Googlu ověřit aktuální stav a&nbsp;náhradu.</p>
+          </div>
+        </div>
+
+        <div class="slide-grid-2 equal" style="margin-top: 10px; align-items: start;">
+          <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Přesnost a&nbsp;latence</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              VPS se pohybuje od jednotek metrů po decimetry; relokalizace trvá stovky
+              milisekund. Pro statické ukotvení je to dobré, pro interakci v&nbsp;reálném
+              čase ne.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Soukromí</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Mapy veřejných prostor, snímky kamer a&nbsp;biometrika. Kdo data vlastní a&nbsp;jak
+              dlouho je uchovává, je součást návrhu &mdash; ne detail.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Ztráta trackingu není okrajový případ, ale každodenní realita. Uživatel zakryje kameru,
+          aplikace se restartuje, přijde druhý uživatel &mdash; a&nbsp;je potřeba vrátit se
+          na stejné místo. Relokalizace to řeší vůči mapě, kterou systém už má. VPS jde dál:
+          mapa je v&nbsp;cloudu a&nbsp;pokrývá město nebo budovu, takže se můžete lokalizovat
+          i&nbsp;na místě, které jste nikdy neviděli. Sdílené kotvy řeší totéž pro více zařízení
+          najednou. Pro vývojáře je důležité vědět, že tyto služby mají omezení: přesnost,
+          latenci, dostupnost a&nbsp;cenu. A&nbsp;také to, že posílají data do cloudu &mdash;
+          u&nbsp;veřejných prostor je to často přijatelné, u&nbsp;soukromých ne.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 30: ARKIT / ARCORE
+           ========================================== -->
+      <section>
+        <span class="slide-category">Praxe &bull; VIO a ukázky</span>
+        <h2>ARKit / ARCore: VIO a&nbsp;ukázky</h2>
+        <div class="slide-grid-2" style="margin-top: 2px;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 9px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Počítačové vidění &mdash; feature tracking a&nbsp;detekce 2D ploch.</li>
+                <li>Inerciální senzory mobilu &mdash; gyroskop, akcelerometr, kompas.</li>
+                <li>Fúze: <strong>EKF</strong>, MSCKF nebo sliding-window optimalizace.</li>
+                <li>Metody se doplňují: kamera zpřesňuje, senzory přežijí výpadek obrazu.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 6px; padding: 8px 14px;">
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                <strong>Kalmanův filtr</strong> je princip, ne jediná implementace: ze série
+                měření dává odhad i&nbsp;jeho nejistotu. Moderní VIO často optimalizuje okno
+                posledních snímků.
+              </p>
+            </div>
+            <div class="badge-group" style="margin-top: 6px;">
+              <span class="spec-badge cyan">kamera</span>
+              <span class="spec-badge emerald">gyroskop</span>
+              <span class="spec-badge purple">akcelerometr</span>
+              <span class="spec-badge amber">kompas</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div class="image-showcase">
+              <img src="../bordel/images-pvr/11_registrace/slide_28_img_01.jpg"
+                alt="Schéma ARKitu: časová osa inerciálních měření 1000 Hz a optických 30 Hz" style="max-height: 130px;"
+                data-preview-image>
+              <div class="image-caption">ARKit &mdash; inerciální 1&nbsp;000&nbsp;Hz, optická
+                30&nbsp;Hz</div>
+            </div>
+            <a class="video-card" href="https://pages.fit.cvut.cz/pauspetr/presentations/bordel/video-mvt/arkit_occ.mp4" target="_blank"
+              data-preview-video="https://pages.fit.cvut.cz/pauspetr/presentations/bordel/video-mvt/arkit_occ.mp4" style="margin-top: 0; padding: 6px 12px;">
+              <div class="video-icon" style="width: 28px; height: 28px">&#9654;</div>
+              <div class="video-details">
+                <div class="video-title">ARKit &mdash; human occlusion</div>
+              </div>
+            </a>
+            <a class="video-card" href="https://www.youtube.com/watch?v=81g1xKj0Tbs" target="_blank"
+              rel="noopener noreferrer" style="margin-top: 0; padding: 6px 12px;">
+              <div class="video-icon" style="width: 28px; height: 28px">&#9654;</div>
+              <div class="video-details">
+                <div class="video-title">ARCore &mdash; face tracking</div>
+                <div class="video-url">youtube.com/watch?v=81g1xKj0Tbs</div>
+              </div>
+            </a>
+          </div>
+        </div>
+        <aside class="notes">
+          ARKit a&nbsp;ARCore nejsou magie &mdash; je to VIO s&nbsp;chytrou nadstavbou. Kamera
+          běží kolem třiceti až šedesáti snímků za sekundu a&nbsp;sleduje příznaky a&nbsp;roviny,
+          IMU běží řádově rychleji a&nbsp;mezi snímky ví, jak se telefon pohnul. Fúze bývá
+          implementovaná jako EKF, MSCKF nebo optimalizace posledních snímků; „Kalmanův filtr“
+          je dobré zmínit jako princip, ale není to jediné řešení. Důležité je, že se metody
+          doplňují: kamera je přesná, ale vypadne při rozmazání nebo zakrytí; senzory jsou
+          rychlé, ale driftují. Ukázky ukazují nadstavby: human occlusion rozpozná člověka
+          a&nbsp;schová za něj virtuální obsah, face tracking sleduje obličej v&nbsp;reálném
+          čase. Pro vývojáře je světový tracking hotová služba; hodnota vzniká v&nbsp;tom, co
+          na něm postavíte.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 31: TRACKING V XR
+           ========================================== -->
+      <section>
+        <span class="slide-category">XR &bull; Ovladače, ruce, oči</span>
+        <h2>Tracking v&nbsp;XR: ovladače, ruce, oči</h2>
+        <div class="slide-grid-4" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Ovladače</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Quest &mdash; inside-out z&nbsp;kamer headsetu; Index &mdash; Lighthouse;
+              hybridní řešení. 6DoF, predikce, haptika.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              Ruce</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Quest, Vision Pro, Leap Motion; MediaPipe na telefonu. Sledování kloubů
+              bez ovladače.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              Oči</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Vision Pro, PSVR2. Foveated rendering, kalibrace očí, IPD &mdash; zásadní pro
+              komfort i&nbsp;výkon.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Obličej a&nbsp;tělo</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              ARKit blendshapes, MediaPipe, avatary. Obličej pro výraz, tělo pro pózu
+              a&nbsp;IK.</p>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 12px; padding: 10px 18px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            Proč do MI-PVR: <strong>tracking je jedna rodina problémů</strong> &mdash; stejné
+            principy (senzory, fúze, kalibrace, latence) se vracejí u&nbsp;rukou, očí i&nbsp;ovladačů.
+            AR je jen jedna z&nbsp;jeho aplikací.
+          </p>
+        </div>
+        <aside class="notes">
+          Přednáška je o&nbsp;AR, ale kurz je o&nbsp;VR a&nbsp;XR &mdash; a&nbsp;tracking je
+          tam všude. Ovladače se dnes sledují kamerami headsetu (inside-out), u&nbsp;Indexu
+          base stations; principy jsou stejné jako u&nbsp;headsetu, jen jiný objekt. Ruce se
+          sledují bez ovladače &mdash; Quest, Vision Pro, Leap Motion i&nbsp;MediaPipe na
+          telefonu. Oči jsou nová vrstva: Vision Pro a&nbsp;PSVR2 je používají pro foveated
+          rendering a&nbsp;interakci; bez kalibrace očí a&nbsp;IPD to nefunguje. Obličej a&nbsp;tělo
+          pak řeší avatary a&nbsp;výraz. Student by si měl odnést, že „tracking“ není jedna
+          technologie, ale rodina úloh se společnými principy: senzory, fúze, kalibrace
+          a&nbsp;latence.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 32: REGISTRACE
+           ========================================== -->
+      <section>
+        <span class="slide-category">Registrace &bull; Chyby</span>
+        <h2>Registrace</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <ul class="custom-list" style="margin: 0">
+                <li>Zjištění <strong>relativní vzdálenosti</strong> mezi elementy ve scéně
+                  &mdash; uživatel, kamera, prostředí, objekty.</li>
+                <li><strong>Transformace do euklidovského systému</strong>.</li>
+                <li>Virtuální a&nbsp;reálné objekty musí zůstat <strong>konzistentní</strong>
+                  &mdash; jinak se ztrácí iluze, že tam patří.</li>
+                <li>Kalibrace <strong>camera&ndash;display</strong> (VST) a&nbsp;<strong>eye&ndash;display</strong>
+                  (OST), IPD.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Odstranění chyb</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+                Kompenzace zkreslení, ruční nastavení, <strong>kalibrace</strong>.</p>
+            </div>
+          </div>
+          <div class="image-showcase">
+            <img src="../bordel/images-pvr/11_registrace/slide_30_img_01.png"
+              alt="Virtuální krychle s barevnými osami ukotvená v reálném prostoru" style="max-height: 230px;"
+              data-preview-image>
+            <div class="image-caption">Registrace &mdash; virtuální objekt sedí v&nbsp;prostoru</div>
+          </div>
+        </div>
+
+        <div class="slide-grid-2 equal" style="margin-top: 10px;">
+          <div class="glass-card" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Statické chyby</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+              Optické zkreslení HMD, chyba trackeru &mdash; dají se <strong>kalibrovat</strong>.</p>
+          </div>
+          <div class="glass-card accent-rose" style="padding: 10px 16px;">
+            <h3 style="color: var(--accent-rose); margin-bottom: 2px">
+              Dynamické chyby</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+              <strong>Zpoždění</strong> AR systému &mdash; největší chyba. Při pohybu
+              300&nbsp;mm/s znamená 1&nbsp;ms zpoždění chybu 0,3&nbsp;mm.
+            </p>
+          </div>
+        </div>
+        <aside class="notes">
+          Registrace je poslední krok celého řetězce: převést polohu kamery a&nbsp;virtuálních
+          objektů do jednoho souřadnicového systému tak, aby obsah seděl na skutečném místě.
+          Chyby, které přitom vznikají, dělíme na statické a&nbsp;dynamické. Statické jsou
+          vlastnosti hardwaru &mdash; optické zkreslení čoček v&nbsp;HMD, nepřesná montáž
+          trackeru, špatná kalibrace. Dají se změřit a&nbsp;kompenzovat softwarově nebo
+          kalibrací. Dynamické chyby jsou horší: vznikají ze zpoždění mezi pohybem uživatele
+          a&nbsp;vykreslením snímku. Při běžné rychlosti pohybu hlavy 300&nbsp;mm/s znamená
+          každá milisekunda zpoždění tři desetiny milimetru posunu. Zdá se to málo, ale při
+          celkovém zpoždění stovek milisekund už objekt viditelně plave. A&nbsp;právě proto se
+          v&nbsp;AR tolik řeší latence.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 33: KALIBRACE A METRIKY
+           ========================================== -->
+      <section>
+        <span class="slide-category">Registrace &bull; Kalibrace</span>
+        <h2>Kalibrace a&nbsp;měření kvality registrace</h2>
+        <div class="slide-grid-2" style="margin-top: 4px;">
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 10px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 3px">
+                Co kalibrovat</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Intrinsics</strong> &mdash; f, principal point, distorze.</li>
+                <li><strong>Camera&ndash;IMU</strong> &mdash; vzájemná poloha a&nbsp;časový
+                  offset.</li>
+                <li><strong>Camera&ndash;display</strong> (VST) a&nbsp;<strong>eye&ndash;display</strong>
+                  (OST).</li>
+                <li><strong>IPD</strong> a&nbsp;kalibrace očí u&nbsp;headsetů.</li>
+              </ul>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 10px 16px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Kdo to řeší za vás</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                ARKit a&nbsp;ARCore kalibraci telefonu řeší samy. U&nbsp;vlastního HW
+                (průmysl, medicína, OST brýle) je to nejdražší a&nbsp;nejcitlivější část.</p>
+            </div>
+          </div>
+
+          <table class="comparison-table" style="font-size: 0.66em; margin: 0;">
+            <thead>
+              <tr>
+                <th>Metrika</th>
+                <th>Jednotka</th>
+                <th>Co říká</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Reprojekční chyba</strong></td>
+                <td>px</td>
+                <td>jak přesně sedí body na sebe</td>
+              </tr>
+              <tr>
+                <td><strong>Alignment error</strong></td>
+                <td>mm / &deg;</td>
+                <td>odchylka virtuálního objektu</td>
+              </tr>
+              <tr>
+                <td><strong>Jitter</strong></td>
+                <td>std</td>
+                <td>chvění obsahu mezi snímky</td>
+              </tr>
+              <tr>
+                <td><strong>Drift (ATE/RPE)</strong></td>
+                <td>m / %</td>
+                <td>nakupená chyba trajektorie</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="highlight-card" style="margin-top: 10px; padding: 8px 16px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            <strong>Ground truth:</strong> OptiTrack/Vicon, kalibrovaný robot nebo ArUco board.
+            Bez referenčního měření nelze říct, jestli je registrace dobrá &mdash; jen že
+            „vypadá dobře“.
+          </p>
+        </div>
+        <aside class="notes">
+          Registrace je téma celé přednášky, ale bez kalibrace a&nbsp;metrik zůstane na úrovni
+          pojmů. Kalibrujeme vnitřní parametry kamery, vzájemnou polohu kamery a&nbsp;IMU
+          a&nbsp;u&nbsp;headsetů také vztah displeje a&nbsp;očí. U&nbsp;optických see-through
+          brýlí je nejcitlivější eye&ndash;display kalibrace: malá chyba znamená, že virtuální
+          objekt nesedí na skutečném. Měření pak stojí na několika metrikách: reprojekční
+          chyba v&nbsp;pixelech, odchylka v&nbsp;milimetrech nebo stupních, jitter a&nbsp;drift.
+          K&nbsp;tomu je potřeba ground truth &mdash; optický motion capture systém nebo
+          kalibrovaný robot. Pro studenty je důležité, že „přesnost“ není jedna věta, ale
+          číslo s&nbsp;jednotkou a&nbsp;metodou měření.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 34: DYNAMICKÉ CHYBY
+           ========================================== -->
+      <section>
+        <span class="slide-category">Registrace &bull; Latence</span>
+        <h2>Dynamické chyby: rozpočet latence</h2>
+        <div class="slide-grid-2" style="margin-top: 6px;">
+          <div>
+            <div class="lat-bars">
+              <div class="lat-row">
+                <span>Tracking / VIO</span>
+                <div class="lat-track">
+                  <div class="lat-fill" style="width: 100%;"></div>
+                </div>
+                <span class="lat-val">33 ms</span>
+              </div>
+              <div class="lat-row">
+                <span>Výpočet pozice</span>
+                <div class="lat-track">
+                  <div class="lat-fill" style="width: 6%;"></div>
+                </div>
+                <span class="lat-val">2 ms</span>
+              </div>
+              <div class="lat-row">
+                <span>Render scény</span>
+                <div class="lat-track">
+                  <div class="lat-fill" style="width: 48%;"></div>
+                </div>
+                <span class="lat-val">16 ms</span>
+              </div>
+              <div class="lat-row">
+                <span>Vykreslení</span>
+                <div class="lat-track">
+                  <div class="lat-fill" style="width: 24%;"></div>
+                </div>
+                <span class="lat-val">8 ms</span>
+              </div>
+            </div>
+            <p style="margin: 8px 0 0 0; color: var(--text-muted)">
+              Příklad moderního řetězce: tracking 30&nbsp;Hz, výpočet 500&nbsp;Hz, render
+              60&nbsp;Hz, displej 120&nbsp;Hz. Starší řetězec (20/30/60&nbsp;Hz) dával
+              ~102&nbsp;ms.
+            </p>
+          </div>
+
+          <div>
+            <div class="highlight-card" style="margin-top: 0; padding: 12px 16px; text-align: center;">
+              <div style="font-weight: 800; color: var(--accent-rose); line-height: 1.1">
+                ~59 ms</div>
+              <p style="margin: 4px 0 0 0; color: var(--text-muted)">
+                celkové zpoždění &rArr; <strong>~1,8 cm</strong> při pohybu 300&nbsp;mm/s</p>
+            </div>
+            <div class="glass-card accent-emerald" style="margin-top: 8px; padding: 10px 14px;">
+              <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+                Cíle a&nbsp;možnosti</h3>
+              <ul class="custom-list" style="margin: 0">
+                <li><strong>Motion-to-photon:</strong> VR ~20&nbsp;ms, AR 30&ndash;70&nbsp;ms.</li>
+                <li><strong>Zrychlit řetězec</strong> &mdash; méně práce na snímek.</li>
+                <li><strong>Predikovat pohyb</strong> a&nbsp;kompenzovat (další slide).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Tenhle výpočet je pro AR klíčový. Sčítá se zpoždění každé fáze řetězce: tracking
+          a&nbsp;VIO 33&nbsp;ms, výpočet pozice 2&nbsp;ms, render 16&nbsp;ms a&nbsp;vykreslení
+          8&nbsp;ms &mdash; celkem zhruba šedesát milisekund. Při rychlosti 300&nbsp;mm/s to
+          znamená chybu kolem 1,8&nbsp;cm. Starší řetězec s&nbsp;trackingem 20&nbsp;Hz,
+          renderem 30&nbsp;Hz a&nbsp;displejem 60&nbsp;Hz dal přes sto milisekund a&nbsp;chybu
+          kolem tří centimetrů &mdash; proto se dnes mluví o&nbsp;motion-to-photon a&nbsp;o
+          kompenzacích. U&nbsp;VR je cíl kolem dvaceti milisekund, u&nbsp;AR třicet až
+          sedmdesát. Nejdůležitější je měřit end-to-end, ne jen FPS.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 35: KOMPENZACE LATENCE
+           ========================================== -->
+      <section>
+        <span class="slide-category">Registrace &bull; Kompenzace</span>
+        <h2>Kompenzace latence</h2>
+        <div class="slide-grid-4" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Predikce</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Konstantní rychlost nebo model z&nbsp;IMU. Vykreslujeme, kde hlava
+              <em>bude</em>.
+            </p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              Reprojekce</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Snímek se před zobrazením posune podle novější pózy (rotational reprojection).</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              ATW / ASW</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Asynchronous timewarp / spacewarp &mdash; dodatečná korekce ve VR, když render
+              nestíhá.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 12px 14px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Late latching</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.38">
+              Pozice se aplikuje co nejpozději před vykreslením &mdash; méně čekání v&nbsp;řetězci.</p>
+          </div>
+        </div>
+
+        <div class="pipeline" style="margin-top: 10px;">
+          <div class="pipe-step">
+            <div class="pipe-title">Pohyb hlavy</div>
+            <div class="pipe-desc">t = 0</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Měření + výpočet</div>
+            <div class="pipe-desc">desítky ms</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step">
+            <div class="pipe-title">Render + displej</div>
+            <div class="pipe-desc">další desítky ms</div>
+          </div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step" style="flex: 1.4 1 140px;">
+            <div class="pipe-title">Latence</div>
+            <div class="pipe-desc">motion-to-photon &bull; VR ~20 ms, AR 30&ndash;70 ms</div>
+          </div>
+        </div>
+
+        <div class="highlight-card" style="margin-top: 10px; padding: 8px 16px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            Kompenzace nenahrazuje nízkou latenci &mdash; jen ji maskuje. Prioritou je vždy
+            <strong>měřit frame time a&nbsp;latence end-to-end</strong>, ne jen FPS.
+          </p>
+        </div>
+        <aside class="notes">
+          Když nejde latenci snížit pod určitou mez, musí se kompenzovat. Predikce je
+          nejjednodušší: systém odhadne, kde hlava bude za dvacet milisekund, a&nbsp;vykreslí
+          to. Reprojekce jde dál &mdash; snímek se těsně před zobrazením posune podle novější
+          pózy, takže oko vidí obsah odpovídající aktuálnímu pohledu. ATW a&nbsp;ASW jsou
+          hardwarově-softwarové triky ve VR, late latching zkracuje cestu pozice do renderu.
+          Všechny metody ale jen maskují problém: pokud je řetězec pomalý, výsledek je
+          rozmazaný nebo trhaný. Proto se v&nbsp;AR a&nbsp;VR měří motion-to-photon &mdash;
+          od pohybu hlavy po změnu pixelu. Cíle: u&nbsp;VR kolem dvaceti milisekund, u&nbsp;AR
+          třicet až sedmdesát podle zařízení.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 36: PŘEKRÝVÁNÍ — OCCLUSION
+           ========================================== -->
+      <section>
+        <span class="slide-category">Registrace &bull; Překrytí</span>
+        <h2>Překrývání &mdash; occlusion</h2>
+        <div class="slide-grid-3" style="margin-top: 8px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-rose); margin-bottom: 4px">
+              1. Problém</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.45">
+              3D objekty <strong>překrývají celou scénu</strong> &mdash; virtuální obsah se
+              kreslí navrch i&nbsp;tam, kde má být zakrytý skutečným předmětem.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 4px">
+              2. Nutný model hloubky</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.45">
+              Vytvořit 3D model z&nbsp;fotky nebo videa &mdash; <strong>SLAM</strong>, hloubkové
+              senzory, nebo odhad ze sítě. Dnes k&nbsp;tomu slouží LiDAR/ToF a&nbsp;scene reconstruction.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 4px">
+              3. Řešení v&nbsp;praxi</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.45">
+              <strong>ARCore Depth API</strong> počítá hloubku scény. <strong>Niantic Reality
+                Blending</strong> odhaduje hloubku monokulárně pomocí strojového učení. People occlusion
+              a&nbsp;temporální filtrování hloubky.
+            </p>
+          </div>
+        </div>
+
+        <div class="slide-grid-2 equal" style="margin-top: 12px;">
+          <a class="video-card" href="https://www.youtube.com/watch?v=VOVhCTb-1io" target="_blank"
+            rel="noopener noreferrer" style="margin-top: 0; padding: 10px 16px;">
+            <div class="video-icon">&#9654;</div>
+            <div class="video-details">
+              <div class="video-title">ARCore Depth API &mdash; hloubka scény</div>
+              <div class="video-url">youtube.com/watch?v=VOVhCTb-1io</div>
+            </div>
+          </a>
+          <div class="glass-card" style="padding: 10px 14px;">
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              <strong>Monocular depth estimation</strong> &mdash; síť odhadne hloubku z&nbsp;jedné
+              kamery. V&nbsp;ukázce Niantic se virtuální obsah schová za skutečné předměty
+              i&nbsp;lidi.
+            </p>
+          </div>
+        </div>
+        <aside class="notes">
+          Occlusion je poslední velká překážka realistické AR. Z principu je problém jednoduchý:
+          virtuální objekt, který je za stolem, musí stůl zakrýt. Jenže běžný AR systém kreslí
+          virtuální obsah navrch &mdash; nemá informaci o&nbsp;tom, co je blíž. Řešení jsou
+          tři. První je mít 3D model scény, typicky ze SLAMu nebo z&nbsp;hloubkového senzoru.
+          Druhá je ARCore Depth API, které hloubku spočítá z&nbsp;pohybu kamery. Třetí je
+          monokulární odhad pomocí neuronové sítě &mdash; tak funguje Niantic Reality Blending:
+          z&nbsp;jednoho RGB snímku odhadne hloubkovou mapu a&nbsp;podle ní rozhodne, co má
+          být zakryté. Všechny tři mají limity: hloubka je hrubá, tenké předměty jako prsty
+          nebo kabely často unikají. Proto se v&nbsp;návrhu AR scény vyplácí počítat s&nbsp;tím,
+          že překrytí nebude dokonalé.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 37: ZÁVĚR
+           ========================================== -->
+      <section>
+        <span class="slide-category">Shrnutí &bull; Závěr</span>
+        <h2>Závěr</h2>
+        <div class="slide-grid-2 equal" style="align-items: start;">
+          <div>
+            <div class="glass-card" style="padding: 14px 18px;">
+              <h3>Hlavní problémy</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                <strong>Tracking a&nbsp;registrace</strong> &mdash; nejnáročnější část AR.
+                V&nbsp;praxi se vždy kombinuje <strong>více technologií</strong>.
+              </p>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 10px; padding: 14px 18px;">
+              <h3>Chyby</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Minimalizace <strong>statických</strong> chyb kalibrací a&nbsp;<strong>dynamických</strong>
+                chyb zkrácením latence a&nbsp;predikcí pohybu.</p>
+            </div>
+          </div>
+          <div>
+            <div class="glass-card accent-emerald" style="padding: 14px 18px;">
+              <h3>Kam se dívá výzkum</h3>
+              <ul class="custom-list" style="margin: 4px 0 0 0">
+                <li><strong>SLAM</strong> &mdash; registrace v&nbsp;neznámém prostředí.</li>
+                <li><strong>Mobilní platformy</strong> &mdash; výkon a&nbsp;spotřeba.</li>
+                <li><strong>Hloubka z&nbsp;jedné kamery</strong> &mdash; occlusion bez senzorů.</li>
+                <li><strong>Učené příznaky</strong> &mdash; SuperPoint/SuperGlue.</li>
+                <li><strong>VPS</strong> &mdash; persistentní mapy a&nbsp;sdílené kotvy.</li>
+                <li><strong>Standardy</strong> &mdash; OpenXR, WebXR.</li>
+              </ul>
+            </div>
+            <div class="highlight-card" style="margin-top: 10px; padding: 12px 16px; text-align: center;">
+              <p style="margin: 0; color: var(--text-main); line-height: 1.4">
+                <strong>AR funguje, když si pohyb a&nbsp;místo sednou</strong> &mdash; nejdřív
+                tracking, potom obsah.
+              </p>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          Shrnutí: celá přednáška byla o&nbsp;jednom problému &mdash; jak zjistit, kde je
+          kamera a&nbsp;jak do scény ukotvit virtuální obsah. Viděli jsme, že žádná jednotlivá
+          technologie nestačí: mechanika je přesná, ale nepraktická; magnetika nesnáší kov;
+          inerciálka driftuje; GPS je hrubá; optické trackování je univerzální, ale citlivé
+          na světlo a&nbsp;texturu. Proto se v&nbsp;praxi všechno kombinuje &mdash; a&nbsp;přesně
+          to dělají ARKit a&nbsp;ARCore. Druhá polovina přednášky patřila chybám: statické se
+          řeší kalibrací, dynamické latencí a&nbsp;predikcí. Pokud si odnesete jednu myšlenku,
+          tak tuto: registrace není detail na konci, ale vlastnost, kvůli které celý systém
+          existuje. Když obsah nesedí na místě, žádná grafika to nespasí.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 38: LITERATURA A ZDROJE
+           ========================================== -->
+      <section>
+        <span class="slide-category">Zdroje &bull; Literatura</span>
+        <h2>Literatura a&nbsp;zdroje</h2>
+        <div class="slide-grid-2 equal" style="margin-top: 4px;">
+          <div>
+            <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+              Tracking a&nbsp;SLAM</h3>
+            <ul class="custom-list" style="margin: 0">
+              <li>Azuma, R. T. (1997). <em>A Survey of Augmented Reality</em>. Presence.</li>
+              <li>Klein, G., Murray, D. (2007). <em>PTAM</em>. ISMAR.</li>
+              <li>Davison, A. J. et al. (2007). <em>MonoSLAM</em>. IEEE TPAMI.</li>
+              <li>Mur-Artal, R. et al. (2015). <em>ORB-SLAM</em>. IEEE T-RO.</li>
+              <li>Campos, C. et al. (2021). <em>ORB-SLAM3</em>. IEEE T-RO.</li>
+              <li>Engel, J. et al. (2014). <em>LSD-SLAM</em>. ECCV.</li>
+              <li>Qin, T. et al. (2018). <em>VINS-Mono</em>. IEEE T-RO.</li>
+              <li>Rosinol, A. et al. (2020). <em>Kimera</em>. RSS.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 style="color: var(--accent-cyan); margin-bottom: 4px">
+              Příznaky, markery, scéna</h3>
+            <ul class="custom-list" style="margin: 0">
+              <li>Lowe, D. (2004). <em>SIFT</em>. IJCV.</li>
+              <li>Rosten, E., Drummond, T. (2006). <em>FAST</em>. ECCV.</li>
+              <li>Rublee, E. et al. (2011). <em>ORB</em>. ICCV.</li>
+              <li>DeTone, D. et al. (2018). <em>SuperPoint</em>.</li>
+              <li>Sarlin, P.-E. et al. (2020). <em>SuperGlue</em>. CVPR.</li>
+              <li>Olson, E. (2011). <em>AprilTag</em>. ICRA.</li>
+              <li>Garrido-Jurado, S. et al. (2014). <em>ArUco</em>. Pattern Recognition.</li>
+              <li>Kerbl, B. et al. (2023). <em>3D Gaussian Splatting</em>. SIGGRAPH.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 10px; padding: 8px 16px;">
+          <p style="margin: 0; color: var(--text-muted); line-height: 1.4">
+            Dokumentace: Apple ARKit, Google ARCore (Depth, Geospatial API), Khronos OpenXR,
+            W3C WebXR, Unity AR Foundation. U&nbsp;převzatých obrázků doplnit zdroj
+            a&nbsp;licenci.
+          </p>
+        </div>
+        <aside class="notes">
+          Slide s&nbsp;literaturou je pro studenty cennější, než se zdá &mdash; dává jim cestu,
+          jak si téma rozšířit. Nejdůležitější je Azuma jako základ definice, PTAM a&nbsp;MonoSLAM
+          jako historické milníky, ORB-SLAM3 jako dnešní referenční systém a&nbsp;SIFT/ORB jako
+          klasické příznaky. U&nbsp;moderních metod SuperPoint, SuperGlue a&nbsp;LightGlue.
+          U&nbsp;markerů AprilTag a&nbsp;ArUco. Současně je to místo, kde je potřeba dořešit
+          atribuce obrázků &mdash; řada z&nbsp;nich pochází z&nbsp;článků a&nbsp;firemních
+          materiálů a&nbsp;měla by mít u&nbsp;sebe zdroj.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 39: APPENDIX — MOBILNÍ AR V PRAXI
+           ========================================== -->
+      <section data-visibility="uncounted">
+        <span class="slide-category">Appendix &bull; Mobilní AR</span>
+        <h2>Mobilní AR v&nbsp;praxi</h2>
+        <div class="slide-grid-3" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Rolling shutter</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Pohyb kamery deformuje obraz &mdash; homografie a&nbsp;póza jsou méně přesné.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              Autofocus</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              „Hunting“ při změně scény; body mizí. Řešení: lock focus během trackingu.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              Expozice a&nbsp;HDR</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Odlesky a&nbsp;tmavé scény. Lock exposure pomáhá, ale zhoršuje čitelnost scény.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Teplo a&nbsp;throttling</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Po několika minutách klesá FPS i&nbsp;přesnost. Testovat dlouhé session.</p>
+          </div>
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              Baterie</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Kamera a&nbsp;render jsou nejdražší. Kdy vypnout kameru a&nbsp;přejít na IMU.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              Tip pro vývoj</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Měřit <strong>frame time</strong>, ne jen FPS; testovat na slabším telefonu.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Tohle je appendix pro zvídavé &mdash; věci, které student zjistí, až začne AR opravdu
+          vyvíjet. Rolling shutter, autofocus hunting a&nbsp;expozice jsou nejčastější důvody,
+          proč tracking na telefonu selže i&nbsp;při dobrém algoritmu. Termální throttling
+          a&nbsp;baterie pak rozhodují o&nbsp;tom, jak dlouho aplikace vydrží. Praktické
+          doporučení: zamknout expozici a&nbsp;ohnisko, měřit frame time a&nbsp;testovat na
+          starším zařízení, ne na tom nejlepším.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 40: APPENDIX — NERF A 3DGS
+           ========================================== -->
+      <section data-visibility="uncounted">
+        <span class="slide-category">Appendix &bull; Reprezentace scény</span>
+        <h2>NeRF a&nbsp;3D Gaussian Splatting</h2>
+        <div class="slide-grid-2">
+          <div>
+            <div class="glass-card" style="padding: 12px 16px;">
+              <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+                NeRF (2020)</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Objemová reprezentace scény; fotorealistické nové pohledy, ale drahý render.</p>
+            </div>
+            <div class="glass-card accent-purple" style="margin-top: 8px; padding: 12px 16px;">
+              <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+                3D Gaussian Splatting (2023)</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Rychlý render, populární v&nbsp;AR/VR; scéna jako mrak gaussovských částic.</p>
+            </div>
+            <div class="glass-card accent-amber" style="margin-top: 8px; padding: 12px 16px;">
+              <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+                Vztah k&nbsp;trackingu</h3>
+              <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+                Nové pohledy pro relokalizaci, syntéza trénovacích dat. Limity: paměť, mobilní
+                výkon, dynamické scény.</p>
+            </div>
+          </div>
+          <div>
+            <a class="video-card" href="https://pages.fit.cvut.cz/pauspetr/presentations/bordel/video-pvr/gauss.mp4" target="_blank"
+              data-preview-video="https://pages.fit.cvut.cz/pauspetr/presentations/bordel/video-pvr/gauss.mp4" style="margin-top: 0; padding: 10px 16px;">
+              <div class="video-icon">&#9654;</div>
+              <div class="video-details">
+                <div class="video-title">3D Gaussian Splatting &mdash; ukázka</div>
+                <div class="video-url">video-pvr/gauss.mp4</div>
+              </div>
+            </a>
+            <div class="image-showcase" style="margin-top: 10px;">
+              <img src="../bordel/images-pvr/11_registrace/slide_27_img_01.jpg"
+                alt="Barevná rekonstrukce scény s mrakem bodů" style="max-height: 180px;" data-preview-image>
+              <div class="image-caption">Klasický SLAM &mdash; mrak bodů</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          NeRF a&nbsp;3D Gaussian Splatting nejsou náhradou SLAM, ale nová reprezentace scény.
+          Klasický SLAM dá mrak bodů nebo mesh; tyto metody dají fotorealistickou scénu, ze
+          které lze renderovat nové pohledy. Pro AR to znamená lepší relokalizaci a&nbsp;lepší
+          vizuální kvalitu, ale také vyšší nároky na paměť a&nbsp;výkon. Na mobilu to dnes
+          narazí; na headsetu nebo v&nbsp;cloudu to už smysl dává.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 41: APPENDIX — SOUKROMÍ A ETIKA
+           ========================================== -->
+      <section data-visibility="uncounted">
+        <span class="slide-category">Appendix &bull; Etika</span>
+        <h2>Soukromí, etika a&nbsp;bezpečnost</h2>
+        <div class="slide-grid-2 equal">
+          <div class="glass-card" style="padding: 14px 18px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 3px">
+              Data a&nbsp;soukromí</h3>
+            <ul class="custom-list" style="margin: 0">
+              <li>Kamera je v&nbsp;AR zapnutá prakticky pořád.</li>
+              <li>Co posíláme do cloudu (VPS, anchors, mapy).</li>
+              <li>Biometrika: obličej, oči, hlas &mdash; GDPR a&nbsp;souhlas.</li>
+              <li>Mapy prostorů: kdo vlastní mračna bodů.</li>
+            </ul>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 14px 18px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 3px">
+              Bezpečnost a&nbsp;důvěra</h3>
+            <ul class="custom-list" style="margin: 0">
+              <li>Spoofing markerů a&nbsp;podvržení pózy.</li>
+              <li>Adversarial vzory pro detektory a&nbsp;sítě.</li>
+              <li>On-device processing jako výchozí volba.</li>
+              <li>Transparentnost: uživatel má vědět, co se snímá.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 12px; padding: 10px 18px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            U&nbsp;AR platí víc než jinde: <strong>kamerový tracking je sběr dat o&nbsp;prostředí</strong>.
+            Návrh aplikace by měl začínat otázkou, co skutečně potřebujeme a&nbsp;kde to zůstane.
+          </p>
+        </div>
+        <aside class="notes">
+          Etika není na konci přednášky proto, že je okrajová, ale protože bez technického
+          kontextu nedává smysl. AR kamera vidí okolí neustále, často v&nbsp;soukromých
+          prostorech. Otázky: co se posílá do cloudu, jak dlouho se to uchovává, kdo k&nbsp;tomu
+          má přístup a&nbsp;jestli to uživatel ví. U&nbsp;biometriky (obličej, oči) vstupuje
+          GDPR. Bezpečnostní stránka je méně známá: markery a&nbsp;detektory se dají podvrhnout,
+          takže kritické aplikace potřebují další ověření.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 42: APPENDIX — STANDARDY
+           ========================================== -->
+      <section data-visibility="uncounted">
+        <span class="slide-category">Appendix &bull; Standardy</span>
+        <h2>Standardy a&nbsp;toolkity</h2>
+        <div class="slide-grid-4" style="margin-top: 6px;">
+          <div class="glass-card" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-cyan); margin-bottom: 2px">
+              OpenXR</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Khronos; jednotné API pro XR runtime. Cíl: jedna aplikace pro více headsetů.</p>
+          </div>
+          <div class="glass-card accent-purple" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-purple); margin-bottom: 2px">
+              WebXR</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              AR/VR v&nbsp;prohlížeči; model-viewer, A-Frame, Three.js. Bez instalace.</p>
+          </div>
+          <div class="glass-card accent-emerald" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-emerald); margin-bottom: 2px">
+              AR Foundation</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              Unity vrstva nad ARKit/ARCore &mdash; jeden kód pro iOS i&nbsp;Android.</p>
+          </div>
+          <div class="glass-card accent-amber" style="padding: 14px 16px;">
+            <h3 style="color: var(--accent-amber); margin-bottom: 2px">
+              Nativní API</h3>
+            <p style="margin: 0; color: var(--text-muted); line-height: 1.42">
+              ARKit, ARCore, visionOS &mdash; nejnovější funkce bývají nejdřív tady.</p>
+          </div>
+        </div>
+        <div class="highlight-card" style="margin-top: 12px; padding: 10px 18px;">
+          <p style="margin: 0; color: var(--text-main); line-height: 1.42">
+            Volba podle cíle: <strong>prototyp</strong> &rarr; nativní SDK, <strong>produkt</strong>
+            &rarr; AR Foundation, <strong>web</strong> &rarr; WebXR. OpenXR je budoucnost
+            headsetů, ne telefonů.
+          </p>
+        </div>
+        <aside class="notes">
+          Standardy se rychle mění, ale princip je stabilní: nativní SDK mají nejnovější
+          funkce, AR Foundation je sjednocuje pro Unity a&nbsp;WebXR přináší AR do prohlížeče
+          bez instalace. OpenXR je důležitý pro headsety &mdash; umožňuje jednu aplikaci na
+          Questu, Vision Pro i&nbsp;dalších zařízeních. Pro výuku je užitečné vědět, že volba
+          toolkitu je trade-off mezi dosahem, funkcemi a&nbsp;rychlostí vývoje.
+        </aside>
+      </section>
+
+      <!-- ==========================================
+           SLIDE 43: APPENDIX — GLOSÁŘ
+           ========================================== -->
+      <section data-visibility="uncounted">
+        <span class="slide-category">Appendix &bull; Glosář</span>
+        <h2>Klíčové pojmy</h2>
+        <div class="slide-grid-2 equal" style="margin-top: 4px;">
+          <ul class="custom-list" style="margin: 0">
+            <li><strong>Póza</strong> &mdash; poloha + orientace (R, t); 6DoF.</li>
+            <li><strong>Tracking</strong> &mdash; spojité zjišťování pózy v&nbsp;čase.</li>
+            <li><strong>Registrace</strong> &mdash; ukotvení virtuálního obsahu ve scéně.</li>
+            <li><strong>Inside-out / outside-in</strong> &mdash; kdo koho sleduje.</li>
+          </ul>
+          <ul class="custom-list" style="margin: 0">
+            <li><strong>VIO</strong> &mdash; vizuálně inerciální odometrie.</li>
+            <li><strong>SLAM</strong> &mdash; současná lokalizace a&nbsp;mapování.</li>
+            <li><strong>VPS</strong> &mdash; vizuální positioning vůči mapě v&nbsp;cloudu.</li>
+            <li><strong>Motion-to-photon</strong> &mdash; latence od pohybu k&nbsp;pixelu.</li>
+          </ul>
+        </div>
+        <aside class="notes">
+          Glosář slouží k&nbsp;sjednocení terminologie &mdash; v&nbsp;materiálech se míchá
+          tracking a&nbsp;trackování, marker a&nbsp;značka, registrace a&nbsp;zarovnání.
+          V&nbsp;prezentaci doporučuji používat „tracking“ a&nbsp;„marker“ a&nbsp;české
+          ekvivalenty uvádět jen při prvním výskytu.
+        </aside>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Reveal.js Scripts -->
+  <script src="../bordel/vendor/reveal/reveal.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/notes.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/highlight.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/search.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/zoom.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/math.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/multimodal/multimodal.js"></script>
+  <script src="../bordel/vendor/reveal/plugin/pointer.js"></script>
+  <script src="../bordel/js/tooltips.js"></script>
+
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: 'c/t',
+      controls: true,
+      progress: true,
+      center: true,
+      touch: true,
+      transition: 'slide',
+      transitionSpeed: 'default',
+      backgroundTransition: 'fade',
+      width: 1280,
+      height: 720,
+      margin: 0.04,
+      minScale: 0.2,
+      maxScale: 2.0,
+      view: "auto",
+      scrollLayout: "compact",
+      scrollActivationWidth: 600,
+      plugins: [RevealNotes, RevealHighlight, RevealSearch, RevealZoom, RevealPointer, Multimodal, RevealMath.KaTeX],
+      pointer: {
+        key: "q",
+        color: "red",
+        opacity: 0.8,
+        pointerSize: 25,
+        alwaysVisible: false,
+        tailLength: 10,
+      }
+    });
+  </script>
+</body>
+
+</html>
