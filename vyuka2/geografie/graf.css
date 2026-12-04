@@ -22,3 +22,56 @@
   .atlas .plot { grid-column: 1 / -1; grid-row: 2; margin-top: .4rem; }
   .atlas fieldset { padding: .55rem; }
 }
+
+/* Map, regional colours, and the expandable archetype chart. */
+main:has(.atlas) { max-width: 1440px; }
+.atlas-grid {
+  grid-template-columns: minmax(175px, .82fr) minmax(0, 3fr) minmax(180px, .82fr);
+  grid-template-areas: "areas map types" "areas plot types";
+  gap: .85rem;
+}
+.atlas .areas { grid-area: areas; }
+.atlas .types { grid-area: types; }
+.atlas .plot { grid-area: plot; margin: 0; padding: 1.15rem 1.4rem; }
+.atlas .map-panel {
+  grid-area: map; min-width: 0; overflow: hidden; border: 1px solid #354354; border-radius: 14px;
+  background: radial-gradient(ellipse at 42% 42%, #142e39 0%, #0d1d2b 61%, #0a1524 100%);
+}
+.map-header, .map-footer { display: flex; justify-content: space-between; align-items: center; gap: .65rem; }
+.map-header { padding: 1.1rem 1.25rem 0; }
+.map-hint, .map-footer, .map-total span { color: #b7c8d4; font-size: .76rem; }
+.map-total { text-align: right; white-space: nowrap; }
+.map-total strong { display: block; font-size: clamp(1.45rem, 3vw, 2.55rem); font-variant-numeric: tabular-nums; letter-spacing: -.05em; line-height: 1; }
+.map-footer { padding: .55rem 1.25rem; border-top: 1px solid #30414c; }
+.map-readout { color: #e7eef4; font-weight: 650; }
+.world { display: block; width: 100%; height: auto; }
+.graticule { fill: none; stroke: #76909d; stroke-opacity: .22; stroke-width: .8; pointer-events: none; }
+.land { fill: var(--region-color); stroke: #102331; stroke-width: .85; cursor: pointer; }
+.land[aria-pressed=false] { fill: #384b55; }
+.land:hover, .land:focus-visible { fill: #ffebac; stroke: #fff; outline: none; }
+.atlas .areas label, .breakdown dt { --swatch: #bc8cff; }
+.atlas .areas input { accent-color: var(--swatch); }
+.atlas fieldset { margin-top: -.65rem; }
+.atlas .bars li { display: block; margin: 0; border-top: 1px solid var(--line); }
+.atlas .bars summary { display: grid; grid-template-columns: .75rem 1fr auto; align-items: center; gap: .45rem; padding: .65rem 0; cursor: pointer; list-style: none; }
+.atlas .bars summary::-webkit-details-marker { display: none; }
+.atlas .bars summary::before { content: "›"; color: var(--muted); font: bold 1.1rem/1 system-ui; text-align: center; }
+.atlas details[open] summary::before { transform: rotate(90deg); }
+.atlas .bars summary:hover { color: var(--yellow); }
+.atlas .track { grid-column: 2 / -1; height: .55rem; }
+.atlas .track .stack { display: flex; background: transparent; overflow: hidden; border-radius: inherit; }
+.atlas .breakdown { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; margin: 0 0 .85rem 1.2rem; padding: .65rem .85rem; background: #141d30; border-radius: .45rem; font-size: .8rem; }
+.breakdown dt::before { content: ""; display: inline-block; width: .58rem; height: .58rem; background: var(--swatch); margin-right: .55rem; border-radius: 50%; }
+.breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) {
+  .atlas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "map map" "areas types" "plot plot"; }
+  .atlas fieldset { margin-top: 0; }
+}
+@media (max-width: 480px) {
+  .map-header { padding: .8rem .75rem 0; align-items: start; }
+  .map-header h3 { font-size: 1rem; }
+  .map-hint { display: block; font-size: .7rem; }
+  .map-footer { padding: .5rem .75rem; }
+  .atlas .plot { padding: .85rem; }
+  .atlas-grid { gap: .6rem; }
+}
