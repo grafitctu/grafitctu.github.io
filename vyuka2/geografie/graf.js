@@ -1,10 +1,13 @@
 (() => {
   const atlas = document.getElementById('graf');
   const matrix = JSON.parse(document.getElementById('region-counts').textContent);
-  const collator = new Intl.Collator('cs');
+  const locale = document.documentElement.lang;
+  const english = locale === 'en';
+  const collator = new Intl.Collator(locale);
   const regions = Object.keys(matrix).sort(collator.compare);
   const types = Object.keys(matrix[regions[0]]).sort(collator.compare);
-  const format = new Intl.NumberFormat('cs');
+  const format = new Intl.NumberFormat(locale);
+  const editions = count => format.format(count) + (english ? (count === 1 ? ' release' : ' releases') : ' vydání');
   const land = [...atlas.querySelectorAll('.land')];
   const colors = new Map(land.map(path => [path.dataset.region, path.style.getPropertyValue('--region-color')]));
   const readout = atlas.querySelector('.map-readout');
@@ -24,7 +27,7 @@
       field.querySelector('.choices').append(label);
       return box;
     });
-    for (const [title, checked] of [['Vybrat vše', true], ['Zrušit výběr', false]]) {
+    for (const [title, checked] of [[english ? 'Select all' : 'Vybrat vše', true], [english ? 'Clear selection' : 'Zrušit výběr', false]]) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = title;
@@ -43,12 +46,12 @@
     previewRegion = region;
     if (region) {
       const count = chosenTypes().reduce((sum, type) => sum + matrix[region][type], 0);
-      readout.textContent = region + ' · ' + format.format(count) + ' vydání';
+      readout.textContent = region + ' · ' + editions(count);
     } else {
       const selected = chosenRegions();
-      readout.textContent = selected.length === regions.length ? 'Celý svět' :
-        selected.length === 0 ? 'Žádná vybraná oblast' :
-        selected.length <= 2 ? selected.join(' + ') : 'Oblasti ve výběru: ' + selected.length;
+      readout.textContent = selected.length === regions.length ? (english ? 'Worldwide' : 'Celý svět') :
+        selected.length === 0 ? (english ? 'No regions selected' : 'Žádná vybraná oblast') :
+        selected.length <= 2 ? selected.join(' + ') : (english ? 'Selected regions: ' : 'Oblasti ve výběru: ') + selected.length;
     }
   }
   function toggleRegion(region) {
@@ -79,20 +82,29 @@
     })).sort((a, b) => b.count - a.count || collator.compare(a.type, b.type));
     const summary = atlas.querySelector('.selection');
     const bars = atlas.querySelector('.bars');
+    for (const details of bars.querySelectorAll('details')) {
+      if (details.open) expanded.add(details.dataset.type);
+      else expanded.delete(details.dataset.type);
+    }
     bars.replaceChildren();
     const total = values.reduce((sum, item) => sum + item.count, 0);
     atlas.querySelector('.map-total strong').textContent = format.format(total);
     land.forEach(path => path.setAttribute('aria-pressed', String(regionBoxes.get(path.dataset.region).checked)));
     preview(previewRegion);
     if (!areas.length || !values.length) {
-      summary.textContent = !areas.length ? 'Vyberte alespoň jednu oblast.' : 'Vyberte alespoň jeden archetyp.';
+      summary.textContent = !areas.length
+        ? (english ? 'Select at least one region.' : 'Vyberte alespoň jednu oblast.')
+        : (english ? 'Select at least one archetype.' : 'Vyberte alespoň jeden archetyp.');
       return;
     }
-    summary.textContent = 'Vybrané oblasti: ' + areas.length + ' z ' + regions.length + ' · Celkem ' + format.format(total) + ' vydání';
+    summary.textContent = english
+      ? areas.length + ' of ' + regions.length + ' regions selected · ' + editions(total)
+      : 'Vybrané oblasti: ' + areas.length + ' z ' + regions.length + ' · Celkem ' + editions(total);
     const max = values[0].count || 1;
     for (const { type, count } of values) {
       const row = document.createElement('li');
       const details = document.createElement('details');
+      details.dataset.type = type;
       const heading = document.createElement('summary');
       const breakdown = document.createElement('dl');
       breakdown.className = 'breakdown';
@@ -126,11 +138,6 @@
       heading.append(title, number, track);
       details.append(heading, breakdown);
       details.open = expanded.has(type);
-      details.addEventListener('toggle', () => {
-        if (!details.isConnected) return;
-        if (details.open) expanded.add(type);
-        else expanded.delete(type);
-      });
       row.append(details);
       bars.append(row);
     }
