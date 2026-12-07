@@ -47,7 +47,16 @@
 
     // audio
     let actx = null; // created on first click
-    function ensureAudio(){ if(!actx){ const Ctx = window.AudioContext || window.webkitAudioContext; if(Ctx) actx = new Ctx(); } }
+    let soundOutput;
+    function ensureAudio(){
+      if(actx) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(!Ctx) return;
+      actx = new Ctx();
+      soundOutput = actx.createGain();
+      soundOutput.gain.value = soundOn ? 1 : 0;
+      soundOutput.connect(actx.destination);
+    }
 
     // entities
     const flakes=[], special=[], logos=[], dust=[], sparks=[], flashes=[], shockwaves=[];
@@ -79,6 +88,25 @@
       isOff(){ return this.y - this.r > height; }
       hit(px,py){ const dx=px-this.x, dy=py-this.y; return dx*dx+dy*dy <= (this.r+6)*(this.r+6); }
       draw(){ ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.a); ctx.lineWidth=Math.max(1,this.r*0.08); ctx.lineJoin='round'; ctx.strokeStyle='rgba(255,255,255,0.95)'; for(let i=0;i<6;i++){ drawArm(this.r,(Math.PI*2*i)/6); } ctx.restore(); }
+    }
+    class BurstFlake extends BigFlake{
+      constructor(x, y, angle, speed){
+        super(x, y, rand(16,24));
+        this.burstX = Math.cos(angle)*speed;
+        this.burstY = Math.sin(angle)*speed;
+      }
+      update(dt){
+        super.update(dt);
+        this.x += this.burstX*dt;
+        this.y += this.burstY*dt;
+        // Reflect the initial burst at the sides so edge hits stay within reach.
+        if(this.x < this.r && this.burstX < 0) this.burstX *= -1;
+        if(this.x > width-this.r && this.burstX > 0) this.burstX *= -1;
+        if(this.y < this.r && this.burstY < 0) this.burstY *= -1;
+        const drag = Math.exp(-2.6*dt);
+        this.burstX *= drag;
+        this.burstY *= drag;
+      }
     }
     function drawArm(r,rot){ ctx.save(); ctx.rotate(rot); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-r); const t1=-r*0.55, t2=-r*0.8; ctx.moveTo(0,t1); ctx.lineTo(r*0.22,t1+r*0.18); ctx.moveTo(0,t1); ctx.lineTo(-r*0.22,t1+r*0.18); ctx.moveTo(0,t2); ctx.lineTo(r*0.18,t2+r*0.16); ctx.moveTo(0,t2); ctx.lineTo(-r*0.18,t2+r*0.16); ctx.stroke(); ctx.restore(); }
 
@@ -131,10 +159,27 @@
 
     function sparkBurst(x,y,n){ for(let i=0;i<n;i++) sparks.push(new Spark(x+rand(-1.5,1.5), y+rand(-1.5,1.5), rand(60,160))); }
 
-    function bell(panNorm){ if(!soundOn||!actx) return; const now=actx.currentTime; const master=actx.createGain(); master.gain.setValueAtTime(0.0001,now); master.gain.exponentialRampToValueAtTime(0.8, now+0.01); master.gain.exponentialRampToValueAtTime(0.0001, now+1.5); let pan = actx.createStereoPanner? actx.createStereoPanner():null; if(pan) pan.pan.setValueAtTime(clamp(panNorm,-1,1), now); (pan? master.connect(pan):master).connect(actx.destination); const base=[659.26,783.99,880,987.77,1046.5]; const f0=base[(Math.random()*base.length)|0]*rand(0.98,1.02); part(1.0,0.6,1.2,'sine'); part(2.41,0.25,1.0,'sine'); part(3.79,0.15,0.9,'triangle'); part(5.2,0.07,0.6,'triangle'); const click=actx.createOscillator(); const cg=actx.createGain(); click.type='square'; click.frequency.setValueAtTime(f0*1.5, now); cg.gain.setValueAtTime(0.12, now); cg.gain.exponentialRampToValueAtTime(0.0001, now+0.08); click.connect(cg).connect(master); click.start(now); click.stop(now+0.09); function part(mul,g0,dec,type){ const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0*mul, now); const g=actx.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.0001, now+dec); o.connect(g).connect(master); o.start(now); o.stop(now+dec);} }
+    function burstHexagon(logo){
+      const count = Math.floor(rand(3,7));
+      const rotation = rand(0, Math.PI*2);
+      for(let i=0; i<count; i++){
+        let angle = rotation + i*Math.PI*2/count;
+        if(logo.y > height-120) angle = -Math.PI*(i+0.5)/count;
+        special.push(new BurstFlake(logo.x, clamp(logo.y, 0, height-24), angle, rand(170,240)));
+      }
+      firework(logo.x, logo.y);
+      const pan = (logo.x/width)*2-1;
+      const melody = [523.25, 659.25, 783.99, 1046.50, 783.99];
+      melody.forEach((pitch, i) => bell(pan, pitch, i*0.16, 0.48));
+    }
+
+    function bell(panNorm, pitch, delay=0, level=0.8){ if(!soundOn||!actx) return; const now=actx.currentTime+delay; const master=actx.createGain(); master.gain.setValueAtTime(0.0001,now); master.gain.exponentialRampToValueAtTime(level, now+0.01); master.gain.exponentialRampToValueAtTime(0.0001, now+1.5); let pan = actx.createStereoPanner? actx.createStereoPanner():null; if(pan) pan.pan.setValueAtTime(clamp(panNorm,-1,1), now); (pan? master.connect(pan):master).connect(soundOutput); const base=[659.26,783.99,880,987.77,1046.5]; const f0=pitch ?? (base[(Math.random()*base.length)|0]*rand(0.98,1.02)); part(1.0,0.6,1.2,'sine'); part(2.41,0.25,1.0,'sine'); part(3.79,0.15,0.9,'triangle'); part(5.2,0.07,0.6,'triangle'); const click=actx.createOscillator(); const cg=actx.createGain(); click.type='square'; click.frequency.setValueAtTime(f0*1.5, now); cg.gain.setValueAtTime(0.12, now); cg.gain.exponentialRampToValueAtTime(0.0001, now+0.08); click.connect(cg).connect(master); click.start(now); click.stop(now+0.09); function part(mul,g0,dec,type){ const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0*mul, now); const g=actx.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.0001, now+dec); o.connect(g).connect(master); o.start(now); o.stop(now+dec);} }
 
     // input
-    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr; for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ bell((L.x/width)*2-1); firework(L.x,L.y); logos.splice(i,1); return; } }
+    canvas.addEventListener('pointerup', () => {
+      if(soundOn && actx?.state === 'suspended') actx.resume().catch(() => {});
+    });
+    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr; for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ burstHexagon(L); logos.splice(i,1); return; } }
       for(let i=special.length-1;i>=0;i--){ const f=special[i]; if(f.hit(px,py)){ for(let k=0;k<((60+f.r*2)|0);k++) dust.push(new Dust(f.x+rand(-2,2), f.y+rand(-2,2))); const pan=(px/width)*2-1; bell(pan); sparkBurst(f.x,f.y, ((60+f.r*3)|0)); special.splice(i,1); break; } } });
 
     // loop
@@ -146,7 +191,7 @@
 
     // UI
     document.getElementById('toggleXmas').onclick=()=>{ xmasOn=!xmasOn; document.getElementById('toggleXmas').textContent = 'Vánoční mód: ' + (xmasOn?'Zap':'Vyp'); };
-    document.getElementById('toggleSound').onclick=()=>{ soundOn=!soundOn; if(soundOn) ensureAudio(); document.getElementById('toggleSound').textContent = 'Zvuk: ' + (soundOn?'Zap':'Vyp'); };
+    document.getElementById('toggleSound').onclick=()=>{ soundOn=!soundOn; if(soundOn) ensureAudio(); if(soundOutput) soundOutput.gain.setTargetAtTime(soundOn ? 1 : 0, actx.currentTime, 0.008); document.getElementById('toggleSound').textContent = 'Zvuk: ' + (soundOn?'Zap':'Vyp'); };
     document.getElementById('toggleHex').onclick=()=>{ hexOn=!hexOn; document.getElementById('toggleHex').textContent = 'Hexagon: ' + (hexOn?'Zap':'Vyp'); };
     document.getElementById('lessG').onclick=()=>{ garlandCount=Math.max(1, garlandCount-1); document.getElementById('gCount').textContent=garlandCount; layoutGarlands(); };
     document.getElementById('moreG').onclick=()=>{ garlandCount=Math.min(6, garlandCount+1); document.getElementById('gCount').textContent=garlandCount; layoutGarlands(); };
