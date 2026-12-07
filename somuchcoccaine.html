@@ -122,15 +122,17 @@
       dead(){ return this.t<=0; }
     }
 
+    // Expand the firework in screen space without increasing the particle count.
+    const fireworkScale = 1.6;
     class BurstSpark extends Spark{ constructor(x,y,speed,color){ super(x,y,speed); this.color=color; } draw(){ const a=Math.max(0,this.t/this.max); ctx.strokeStyle=this.color.replace('ALPHA',(0.85*a).toFixed(3)); ctx.lineWidth=Math.max(1,1.4*dpr); ctx.beginPath(); ctx.moveTo(this.px,this.py); ctx.lineTo(this.x,this.y); ctx.stroke(); } }
 
     const FW_COLORS=[ 'rgba(255,120,120,ALPHA)','rgba(255,220,120,ALPHA)','rgba(120,220,255,ALPHA)','rgba(140,255,160,ALPHA)','rgba(220,140,255,ALPHA)','rgba(255,255,255,ALPHA)'];
     function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
-    class Flash{ constructor(x,y){ this.x=x; this.y=y; this.r=10; this.max=0.25; this.t=this.max; } update(dt){ this.r+=900*dt; this.t-=dt; } draw(){ const a=Math.max(0,this.t/this.max); const g=ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,this.r); g.addColorStop(0,`rgba(255,255,255,${0.8*a})`); g.addColorStop(1,'transparent'); ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle=g; ctx.beginPath(); ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.fill(); ctx.restore(); } dead(){ return this.t<=0; } }
-    class Shock{ constructor(x,y){ this.x=x; this.y=y; this.r=0; this.max=0.8; this.t=this.max; } update(dt){ this.r+=420*dt; this.t-=dt; } draw(){ const a=Math.max(0,this.t/this.max); ctx.save(); ctx.globalAlpha=0.35*a; ctx.strokeStyle=`rgba(255,255,255,${0.8*a})`; ctx.lineWidth=Math.max(1.5,2*dpr); ctx.beginPath(); ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.stroke(); ctx.restore(); } dead(){ return this.t<=0; } }
+    class Flash{ constructor(x,y){ this.x=x; this.y=y; this.r=10; this.max=0.25; this.t=this.max; } update(dt){ this.r+=900*dt*fireworkScale*dpr; this.t-=dt; } draw(){ const a=Math.max(0,this.t/this.max); const g=ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,this.r); g.addColorStop(0,`rgba(255,255,255,${0.8*a})`); g.addColorStop(1,'transparent'); ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle=g; ctx.beginPath(); ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.fill(); ctx.restore(); } dead(){ return this.t<=0; } }
+    class Shock{ constructor(x,y){ this.x=x; this.y=y; this.r=0; this.max=0.8; this.t=this.max; } update(dt){ this.r+=420*dt*fireworkScale*dpr; this.t-=dt; } draw(){ const a=Math.max(0,this.t/this.max); ctx.save(); ctx.globalAlpha=0.35*a; ctx.strokeStyle=`rgba(255,255,255,${0.8*a})`; ctx.lineWidth=Math.max(1.5,2*dpr); ctx.beginPath(); ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.stroke(); ctx.restore(); } dead(){ return this.t<=0; } }
 
-    function firework(x,y){ const N=(200+Math.random()*120)|0; const base=rand(180,360); const pal=shuffle(FW_COLORS.slice()).slice(0,3); for(let i=0;i<N;i++){ const col=pal[i%pal.length]; const s=base*(0.7+Math.random()*0.6); sparks.push(new BurstSpark(x,y,s,col)); } flashes.push(new Flash(x,y)); shockwaves.push(new Shock(x,y)); for(let i=0;i<80;i++) dust.push(new Dust(x+rand(-2,2), y+rand(-2,2))); }
+    function firework(x,y){ const N=(200+Math.random()*120)|0; const base=rand(180,360)*fireworkScale*dpr; const pal=shuffle(FW_COLORS.slice()).slice(0,3); for(let i=0;i<N;i++){ const col=pal[i%pal.length]; const s=base*(0.7+Math.random()*0.6); sparks.push(new BurstSpark(x,y,s,col)); } flashes.push(new Flash(x,y)); shockwaves.push(new Shock(x,y)); for(let i=0;i<80;i++) dust.push(new Dust(x+rand(-2,2), y+rand(-2,2))); }
 
     class Comet {
       constructor(){
@@ -187,7 +189,7 @@
     const salvos = [];
     function startSalvo(x, y){
       firework(x, y);
-      bell(2*x/width-1, 392, 0, 0.45);
+      bell(2*x/width-1, 392, 0, 0.18);
       const offset = rand(0, 1);
       for(let i=0; i<6; i++){
         // Sweep across the sky in thirds so successive bursts are well separated.
@@ -208,7 +210,7 @@
         const shot = salvos[i];
         if(shot.at > elapsed) continue;
         firework(shot.x*width, shot.y*height);
-        bell(2*shot.x-1, shot.pitch, 0, 0.4);
+        bell(2*shot.x-1, shot.pitch, 0, 0.16);
         salvos.splice(i, 1);
       }
     }
@@ -264,7 +266,7 @@
       firework(logo.x, logo.y);
       const pan = (logo.x/width)*2-1;
       const melody = [523.25, 659.25, 783.99, 1046.50, 783.99];
-      melody.forEach((pitch, i) => bell(pan, pitch, i*0.16, 0.48));
+      melody.forEach((pitch, i) => bell(pan, pitch, i*0.16, 0.192));
     }
 
     function bell(panNorm, pitch, delay=0, level=0.8){ if(!soundOn||!actx) return; const now=actx.currentTime+delay; const master=actx.createGain(); master.gain.setValueAtTime(0.0001,now); master.gain.exponentialRampToValueAtTime(level, now+0.01); master.gain.exponentialRampToValueAtTime(0.0001, now+1.5); let pan = actx.createStereoPanner? actx.createStereoPanner():null; if(pan) pan.pan.setValueAtTime(clamp(panNorm,-1,1), now); (pan? master.connect(pan):master).connect(soundOutput); const base=[659.26,783.99,880,987.77,1046.5]; const f0=pitch ?? (base[(Math.random()*base.length)|0]*rand(0.98,1.02)); part(1.0,0.6,1.2,'sine'); part(2.41,0.25,1.0,'sine'); part(3.79,0.15,0.9,'triangle'); part(5.2,0.07,0.6,'triangle'); const click=actx.createOscillator(); const cg=actx.createGain(); click.type='square'; click.frequency.setValueAtTime(f0*1.5, now); cg.gain.setValueAtTime(0.12, now); cg.gain.exponentialRampToValueAtTime(0.0001, now+0.08); click.connect(cg).connect(master); click.start(now); click.stop(now+0.09); function part(mul,g0,dec,type){ const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0*mul, now); const g=actx.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.0001, now+dec); o.connect(g).connect(master); o.start(now); o.stop(now+dec);} }
