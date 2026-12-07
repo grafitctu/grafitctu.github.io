@@ -52,7 +52,9 @@
     // entities
     const flakes=[], special=[], logos=[], dust=[], sparks=[], flashes=[], shockwaves=[];
     const garlands=[]; // {bulbs:[], yFunc}
-    const targetFlakes=300; const specialRate=0.12; const logoRate=0.025;
+    const targetFlakes=300; const logoRate=0.025;
+    const specialIntervalMs = 5000;
+    const maxSpecialFlakes = 20;
 
     // utils
     function rand(a,b){ return Math.random()*(b-a)+a; }
@@ -74,7 +76,7 @@
     }
     class BigFlake{ constructor(x,y,r){ this.x=x; this.y=y; this.r=r; this.vy=rand(20,35); this.spin=rand(-0.6,0.6); this.a=rand(0,Math.PI*2); this.swayPhase=rand(0,Math.PI*2); this.swayAmp=rand(10,28);} 
       update(dt){ this.y+=this.vy*dt; this.a+=this.spin*dt; this.x += Math.sin(this.swayPhase + this.y*0.015)*this.swayAmp*dt; }
-      isOff(){ return this.y - this.r > height + 40; }
+      isOff(){ return this.y - this.r > height; }
       hit(px,py){ const dx=px-this.x, dy=py-this.y; return dx*dx+dy*dy <= (this.r+6)*(this.r+6); }
       draw(){ ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.a); ctx.lineWidth=Math.max(1,this.r*0.08); ctx.lineJoin='round'; ctx.strokeStyle='rgba(255,255,255,0.95)'; for(let i=0;i<6;i++){ drawArm(this.r,(Math.PI*2*i)/6); } ctx.restore(); }
     }
@@ -121,7 +123,10 @@
     function drawBg(){ const g=ctx.createLinearGradient(0,0,0,height); g.addColorStop(0,'#0b1220'); g.addColorStop(1,'#162943'); ctx.fillStyle=g; ctx.fillRect(0,0,width,height); ctx.globalAlpha=0.08; for(let i=0;i<3;i++){ const cx=Math.random()*width, cy=Math.random()*height, r=Math.random()*200+120; const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,r); rg.addColorStop(0,'#fff'); rg.addColorStop(1,'transparent'); ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); } ctx.globalAlpha=1; }
 
     function addFlake(){ const r=Math.pow(Math.random(),2)*2.2+0.6; flakes.push(new Flake(rand(0,width), -10, r)); }
-    function addSpecial(){ const r=rand(16,30); special.push(new BigFlake(rand(r+10, width-r-10), -40, r)); }
+    function addSpecial(y = 0){
+      const r = rand(16,30);
+      special.push(new BigFlake(rand(r+10, width-r-10), y, r));
+    }
     function addLogo(){ const r=rand(20,34); logos.push(new HexLogo(rand(r+12, width-r-12), -50, r)); }
 
     function sparkBurst(x,y,n){ for(let i=0;i<n;i++) sparks.push(new Spark(x+rand(-1.5,1.5), y+rand(-1.5,1.5), rand(60,160))); }
@@ -134,7 +139,7 @@
 
     // loop
     let last=performance.now(), elapsed=0, running=true;
-    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; while(flakes.length<targetFlakes) addFlake(); if(Math.random()<specialRate*dt) addSpecial(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); requestAnimationFrame(loop); }
+    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; while(flakes.length<targetFlakes) addFlake(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); requestAnimationFrame(loop); }
 
     // visibility
     document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ running=false; } else { running=true; last=performance.now(); requestAnimationFrame(loop);} });
@@ -147,7 +152,13 @@
     document.getElementById('moreG').onclick=()=>{ garlandCount=Math.min(6, garlandCount+1); document.getElementById('gCount').textContent=garlandCount; layoutGarlands(); };
 
     // start
-    resize(); window.addEventListener('resize', resize); requestAnimationFrame(loop);
+    resize();
+    for(let i=0; i<5; i++) addSpecial(height*(i+0.5)/5);
+    setInterval(() => {
+      if(!document.hidden && special.length < maxSpecialFlakes) addSpecial();
+    }, specialIntervalMs);
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(loop);
   })();
   </script>
 </body>
