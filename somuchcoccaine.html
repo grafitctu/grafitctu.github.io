@@ -191,11 +191,40 @@
       firework(x, y);
       bell(2*x/width-1, 392, 0, 0.18);
       const offset = rand(0, 1);
+      const start = performance.now();
       for(let i=0; i<6; i++){
         // Sweep across the sky in thirds so successive bursts are well separated.
-        salvos.push({at: elapsed+0.45*(i+1), x: 0.12+0.76*((offset+i/3+i*0.047)%1),
+        salvos.push({at: start+450*(i+1), x: 0.12+0.76*((offset+i/3+i*0.047)%1),
                      y: rand(0.18,0.62), pitch: [523.25,659.25,783.99,659.25,783.99,1046.5][i]});
       }
+    }
+    function startMidnightShow(midnight){
+      const start = performance.now();
+      const pitches = [392, 523.25, 659.25, 783.99, 1046.5];
+      let note = 0;
+      function queue(seconds, x, y){
+        // The clock check can first notice midnight partway through its first second.
+        const at = seconds === 0 && start-midnight < 1000 ? start : midnight+seconds*1000;
+        salvos.push({at, x, y, pitch: pitches[note++ % pitches.length]});
+      }
+      // Opening: single shells travel from side to side.
+      for(let i=0; i<16; i++){
+        queue(i*1.25, 0.5+0.36*Math.sin(i*Math.PI/4), rand(0.23,0.57));
+      }
+      // Middle: two banks answer each other, then climb towards the centre.
+      for(let i=0; i<16; i++){
+        const left = 0.12+0.21*(i%4)/3;
+        const y = 0.54-0.09*(i%4);
+        queue(20+i*1.5, left, y);
+        queue(20+i*1.5+0.35, 1-left, y);
+      }
+      // Finale: a new burst every half second, ending with a high central crown.
+      for(let i=0; i<30; i++){
+        queue(44+i*0.5, 0.1+0.8*((i*3)%7)/6, rand(0.17,0.48));
+      }
+      queue(59, 0.24, 0.4);
+      queue(59.34, 0.76, 0.4);
+      queue(59.68, 0.5, 0.19);
     }
     function updateSky(dt){
       if(!comet && elapsed >= nextComet){
@@ -206,12 +235,15 @@
         comet.update(dt);
         if(comet.progress > 1) comet = null;
       }
+      const now = performance.now();
       for(let i=salvos.length-1; i>=0; i--){
         const shot = salvos[i];
-        if(shot.at > elapsed) continue;
+        if(shot.at > now) continue;
+        salvos.splice(i, 1);
+        // On resume, skip missed shells instead of firing a backlog all at once.
+        if(now-shot.at > 600) continue;
         firework(shot.x*width, shot.y*height);
         bell(2*shot.x-1, shot.pitch, 0, 0.16);
-        salvos.splice(i, 1);
       }
     }
     const midnightKey = 'grafit-snow-last-midnight';
@@ -225,7 +257,7 @@
       if(day === lastMidnight) return;
       lastMidnight = day;
       try { sessionStorage.setItem(midnightKey, day); } catch {}
-      startSalvo(width*0.5, height*0.32);
+      startMidnightShow(performance.now() - now.getSeconds()*1000 - now.getMilliseconds());
     }
 
     // Hexagon logo
