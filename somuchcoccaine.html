@@ -31,7 +31,7 @@
     <div class="btn" id="toggleHex">Hexagon: Zap</div>
   </div>
 
-  <div class="hint" id="hint">Občas místo vločky padá <b>hexagon Grafitu</b> — klik a 💥 ohňostroj. ❄️✨</div>
+  <div class="hint" id="hint">Ťukni na vločku nebo hexagon. Když trefíš <b>kometu</b>, spustíš velký ohňostroj. ☄️</div>
 
   <script>
   (function(){
@@ -132,6 +132,100 @@
 
     function firework(x,y){ const N=(200+Math.random()*120)|0; const base=rand(180,360); const pal=shuffle(FW_COLORS.slice()).slice(0,3); for(let i=0;i<N;i++){ const col=pal[i%pal.length]; const s=base*(0.7+Math.random()*0.6); sparks.push(new BurstSpark(x,y,s,col)); } flashes.push(new Flash(x,y)); shockwaves.push(new Shock(x,y)); for(let i=0;i<80;i++) dust.push(new Dust(x+rand(-2,2), y+rand(-2,2))); }
 
+    class Comet {
+      constructor(){
+        this.direction = Math.random() < 0.5 ? 1 : -1;
+        this.progress = 0;
+        this.duration = rand(5, 7);
+        this.startY = rand(0.18, 0.43);
+        this.drop = rand(0.12, 0.23);
+      }
+      update(dt){
+        this.progress += dt / this.duration;
+        const t = this.progress;
+        const u = this.direction > 0 ? t : 1-t;
+        this.x = -180*dpr + u*(width+360*dpr);
+        this.y = height*(this.startY + this.drop*t*t);
+        this.angle = Math.atan2(height*2*this.drop*t, this.direction*(width+360*dpr));
+      }
+      hit(x, y){
+        const dx = x-this.x, dy = y-this.y;
+        const along = dx*Math.cos(this.angle) + dy*Math.sin(this.angle);
+        const across = -dx*Math.sin(this.angle) + dy*Math.cos(this.angle);
+        return Math.hypot(along-clamp(along, -62*dpr, 0), across) < 29*dpr;
+      }
+      draw(){
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.scale(dpr, dpr);
+        ctx.globalCompositeOperation = 'lighter';
+        const tail = ctx.createLinearGradient(-150, 0, 0, 0);
+        tail.addColorStop(0, 'rgba(68,145,255,0)');
+        tail.addColorStop(0.56, 'rgba(91,191,255,0.33)');
+        tail.addColorStop(1, 'rgba(231,250,255,0.93)');
+        ctx.fillStyle = tail;
+        for(const bend of [-12, 0, 9]){
+          ctx.beginPath();
+          ctx.moveTo(1, -5);
+          ctx.quadraticCurveTo(-57, bend-6, -150, bend+8);
+          ctx.quadraticCurveTo(-62, bend+4, 1, 5);
+          ctx.fill();
+        }
+        const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 22);
+        glow.addColorStop(0, '#fff8d8');
+        glow.addColorStop(0.32, '#ffc875');
+        glow.addColorStop(1, 'rgba(255,187,76,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(-22,-22,44,44);
+        ctx.restore();
+      }
+    }
+
+    let comet = null;
+    let nextComet = rand(35, 70);
+    const salvos = [];
+    function startSalvo(x, y){
+      firework(x, y);
+      bell(2*x/width-1, 392, 0, 0.45);
+      const offset = rand(0, 1);
+      for(let i=0; i<6; i++){
+        // Sweep across the sky in thirds so successive bursts are well separated.
+        salvos.push({at: elapsed+0.45*(i+1), x: 0.12+0.76*((offset+i/3+i*0.047)%1),
+                     y: rand(0.18,0.62), pitch: [523.25,659.25,783.99,659.25,783.99,1046.5][i]});
+      }
+    }
+    function updateSky(dt){
+      if(!comet && elapsed >= nextComet){
+        comet = new Comet();
+        nextComet = elapsed + rand(45, 90);
+      }
+      if(comet){
+        comet.update(dt);
+        if(comet.progress > 1) comet = null;
+      }
+      for(let i=salvos.length-1; i>=0; i--){
+        const shot = salvos[i];
+        if(shot.at > elapsed) continue;
+        firework(shot.x*width, shot.y*height);
+        bell(2*shot.x-1, shot.pitch, 0, 0.4);
+        salvos.splice(i, 1);
+      }
+    }
+    const midnightKey = 'grafit-snow-last-midnight';
+    let lastMidnight;
+    try { lastMidnight = sessionStorage.getItem(midnightKey); } catch {}
+    function checkMidnight(){
+      if(document.hidden) return;
+      const now = new Date();
+      if(now.getHours() !== 0 || now.getMinutes() !== 0) return;
+      const day = now.toDateString();
+      if(day === lastMidnight) return;
+      lastMidnight = day;
+      try { sessionStorage.setItem(midnightKey, day); } catch {}
+      startSalvo(width*0.5, height*0.32);
+    }
+
     // Hexagon logo
     class HexLogo{ constructor(x,y,r){ this.x=x; this.y=y; this.r=r; this.vy=rand(26,40); this.a=rand(0,Math.PI*2); this.va=rand(-0.8,0.8); this.sway=rand(12,22); this.phase=rand(0,Math.PI*2);} update(dt){ this.y+=this.vy*dt; this.a+=this.va*dt; this.x+=Math.sin(this.phase+this.y*0.012)*this.sway*dt; } isOff(){ return this.y - this.r > height + 50; } hit(px,py){ const dx=px-this.x, dy=py-this.y; return dx*dx+dy*dy <= (this.r+6)*(this.r+6); } draw(){ ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.a); const R=this.r, r=R*0.88; const g=ctx.createRadialGradient(0,0,0,0,0,R*2.6); g.addColorStop(0,'rgba(160,200,255,0.25)'); g.addColorStop(1,'transparent'); ctx.globalCompositeOperation='lighter'; ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,R*2.6,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; hexPath(R); ctx.lineWidth=Math.max(2,R*0.12); ctx.strokeStyle='#fff'; ctx.stroke(); hexPath(r); const ig=ctx.createLinearGradient(-r,-r,r,r); ig.addColorStop(0,'#87b5ff'); ig.addColorStop(1,'#d3e5ff'); ctx.fillStyle=ig; ctx.fill(); ctx.restore(); } }
     function hexPath(R){ ctx.beginPath(); for(let i=0;i<6;i++){ const ang=Math.PI/6 + i*Math.PI/3; const x=Math.cos(ang)*R, y=Math.sin(ang)*R; if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.closePath(); }
@@ -179,15 +273,21 @@
     canvas.addEventListener('pointerup', () => {
       if(soundOn && actx?.state === 'suspended') actx.resume().catch(() => {});
     });
-    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr; for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ burstHexagon(L); logos.splice(i,1); return; } }
+    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr;
+      if(comet && comet.hit(px, py)){
+        startSalvo(clamp(comet.x,0,width), comet.y);
+        comet = null;
+        return;
+      }
+      for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ burstHexagon(L); logos.splice(i,1); return; } }
       for(let i=special.length-1;i>=0;i--){ const f=special[i]; if(f.hit(px,py)){ for(let k=0;k<((60+f.r*2)|0);k++) dust.push(new Dust(f.x+rand(-2,2), f.y+rand(-2,2))); const pan=(px/width)*2-1; bell(pan); sparkBurst(f.x,f.y, ((60+f.r*3)|0)); special.splice(i,1); break; } } });
 
     // loop
-    let last=performance.now(), elapsed=0, running=true;
-    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; while(flakes.length<targetFlakes) addFlake(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); requestAnimationFrame(loop); }
+    let last=performance.now(), elapsed=0, running=true, frameId;
+    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; updateSky(dt); while(flakes.length<targetFlakes) addFlake(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); if(comet) comet.draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); frameId = requestAnimationFrame(loop); }
 
     // visibility
-    document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ running=false; } else { running=true; last=performance.now(); requestAnimationFrame(loop);} });
+    document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ running=false; cancelAnimationFrame(frameId); } else if(!running){ running=true; last=performance.now(); frameId = requestAnimationFrame(loop);} });
 
     // UI
     document.getElementById('toggleXmas').onclick=()=>{ xmasOn=!xmasOn; document.getElementById('toggleXmas').textContent = 'Vánoční mód: ' + (xmasOn?'Zap':'Vyp'); };
@@ -198,12 +298,14 @@
 
     // start
     resize();
+    checkMidnight();
+    setInterval(checkMidnight, 1000);
     for(let i=0; i<5; i++) addSpecial(height*(i+0.5)/5);
     setInterval(() => {
       if(!document.hidden && special.length < maxSpecialFlakes) addSpecial();
     }, specialIntervalMs);
     window.addEventListener('resize', resize);
-    requestAnimationFrame(loop);
+    frameId = requestAnimationFrame(loop);
   })();
   </script>
 </body>
