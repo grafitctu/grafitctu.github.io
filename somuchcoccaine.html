@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vánoční spořič – sněžení, girlandy, námraza, hexagon</title>
+  <title>Vánoční spořič – sněžení, girlandy, hexagon</title>
   <style>
     html, body { margin:0; height:100%; background:#0b1220; overflow:hidden; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; }
     #c { position:fixed; inset:0; display:block; }
@@ -28,11 +28,10 @@
       <span class="counter" id="gCount">3</span>
       <div class="btn" id="moreG">＋</div>
     </div>
-    <div class="btn" id="toggleIce">Námraza: Zap</div>
     <div class="btn" id="toggleHex">Hexagon: Zap</div>
   </div>
 
-  <div class="hint" id="hint">Občas místo vločky padá <b>hexagon Grafitu</b> — klik a 💥 ohňostroj. Klik kamkoli také prorazí <b>námrazu</b>. ❄️✨</div>
+  <div class="hint" id="hint">Občas místo vločky padá <b>hexagon Grafitu</b> — klik a 💥 ohňostroj. ❄️✨</div>
 
   <script>
   (function(){
@@ -43,7 +42,6 @@
     // user toggles
     let xmasOn = true;
     let soundOn = true;
-    let iceOn = true;
     let hexOn = true;
     let garlandCount = 3;
 
@@ -52,12 +50,9 @@
     function ensureAudio(){ if(!actx){ const Ctx = window.AudioContext || window.webkitAudioContext; if(Ctx) actx = new Ctx(); } }
 
     // entities
-    const flakes=[], special=[], logos=[], dust=[], sparks=[], shards=[], flashes=[], shockwaves=[];
+    const flakes=[], special=[], logos=[], dust=[], sparks=[], flashes=[], shockwaves=[];
     const garlands=[]; // {bulbs:[], yFunc}
     const targetFlakes=300; const specialRate=0.12; const logoRate=0.025;
-
-    // frost layers
-    let frostPatternCanvas, frostPatternCtx, frostCanvas, frostCtx, frostAlpha=0; const iceHoles=[];
 
     // utils
     function rand(a,b){ return Math.random()*(b-a)+a; }
@@ -70,7 +65,6 @@
       canvas.width = width; canvas.height = height;
       canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px';
       layoutGarlands();
-      buildFrostLayers();
     }
 
     // classes
@@ -124,14 +118,6 @@
     function drawGarlandWire(yFunc){ ctx.save(); ctx.lineWidth=Math.max(1.5,2.0*dpr); ctx.strokeStyle='#2a3b48'; ctx.beginPath(); for(let x=0; x<=width; x+=8){ const y=yFunc(x); if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);} ctx.stroke(); ctx.restore(); }
     function drawGarlands(t){ for(const g of garlands){ drawGarlandWire(g.yFunc); for(let i=0;i<g.bulbs.length;i++) g.bulbs[i].draw(t*(1+i*0.002)); } }
 
-    // Frost
-    class IceHole{ constructor(x,y){ this.x=x; this.y=y; this.r=6; this.vr=rand(140,260); this.max=rand(0.9,1.6); this.t=this.max; } update(dt){ this.r+=this.vr*dt; this.vr*=0.98; this.t-=dt; } dead(){ return this.t<=0; } }
-    class IceShard{ constructor(x,y){ this.x=x; this.y=y; const sp=rand(80,200); const ang=rand(0,Math.PI*2); this.vx=Math.cos(ang)*sp; this.vy=Math.sin(ang)*sp - rand(0,50); this.a=rand(0,Math.PI*2); this.va=rand(-6,6); this.len=rand(6,16); this.max=rand(0.5,1.2); this.t=this.max; } update(dt){ this.vx*=0.985; this.vy=this.vy*0.985 + 120*dt; this.x+=this.vx*dt; this.y+=this.vy*dt; this.a+=this.va*dt; this.t-=dt; } draw(){ const k=Math.max(0,this.t/this.max); ctx.save(); ctx.translate(this.x,this.y); ctx.rotate(this.a); ctx.strokeStyle=`rgba(200,230,255,${0.9*k})`; ctx.lineWidth=Math.max(1,1.1*dpr); ctx.beginPath(); ctx.moveTo(-this.len*0.5,0); ctx.lineTo(this.len*0.5,0); ctx.stroke(); ctx.restore(); } dead(){ return this.t<=0; } }
-
-    function buildFrostLayers(){ frostPatternCanvas=document.createElement('canvas'); frostPatternCanvas.width=width; frostPatternCanvas.height=height; frostPatternCtx=frostPatternCanvas.getContext('2d'); frostPatternCtx.clearRect(0,0,width,height); frostPatternCtx.globalCompositeOperation='lighter'; for(let i=0;i<1200;i++){ const x=rand(0,width), y=rand(0,height), len=rand(4,18), ang=rand(0,Math.PI*2); frostPatternCtx.strokeStyle=`rgba(210,235,255,${rand(0.03,0.08)})`; frostPatternCtx.lineWidth=rand(0.6,1.2); frostPatternCtx.beginPath(); frostPatternCtx.moveTo(x-Math.cos(ang)*len*0.5, y-Math.sin(ang)*len*0.5); frostPatternCtx.lineTo(x+Math.cos(ang)*len*0.5, y+Math.sin(ang)*len*0.5); frostPatternCtx.stroke(); } frostPatternCtx.globalCompositeOperation='source-over'; for(let i=0;i<10;i++){ const r=Math.max(width,height)*rand(0.4,0.9); const cx=rand(-width*0.2,width*1.2); const cy=rand(-height*0.2,height*0.2); const g=frostPatternCtx.createRadialGradient(cx,cy,0,cx,cy,r); g.addColorStop(0,'rgba(190,220,255,0.15)'); g.addColorStop(1,'transparent'); frostPatternCtx.fillStyle=g; frostPatternCtx.beginPath(); frostPatternCtx.arc(cx,cy,r,0,Math.PI*2); frostPatternCtx.fill(); } frostCanvas=document.createElement('canvas'); frostCanvas.width=width; frostCanvas.height=height; frostCtx=frostCanvas.getContext('2d'); frostCtx.clearRect(0,0,width,height); }
-    function drawFrost(dt){ const target = iceOn ? 0.65 : 0; const rate=0.15; frostAlpha += (target - frostAlpha) * Math.min(1, rate*dt*60); if(frostAlpha<0.01) return; frostCtx.clearRect(0,0,width,height); frostCtx.globalAlpha=frostAlpha; frostCtx.drawImage(frostPatternCanvas,0,0); if(iceHoles.length){ frostCtx.save(); frostCtx.globalCompositeOperation='destination-out'; for(let i=iceHoles.length-1;i>=0;i--){ const h=iceHoles[i]; const rg=frostCtx.createRadialGradient(h.x,h.y, h.r*0.6, h.x,h.y,h.r); rg.addColorStop(0,'rgba(255,255,255,1)'); rg.addColorStop(1,'rgba(255,255,255,0)'); frostCtx.fillStyle=rg; frostCtx.beginPath(); frostCtx.arc(h.x,h.y,h.r,0,Math.PI*2); frostCtx.fill(); h.update(dt); if(h.dead()) iceHoles.splice(i,1); } frostCtx.restore(); } ctx.drawImage(frostCanvas,0,0); }
-    function breakIce(px,py){ iceHoles.push(new IceHole(px,py)); for(let i=0;i<((rand(30,60))|0);i++) shards.push(new IceShard(px,py)); if(Math.random()<0.6) sparkBurst(px,py, (rand(10,20))|0); }
-
     function drawBg(){ const g=ctx.createLinearGradient(0,0,0,height); g.addColorStop(0,'#0b1220'); g.addColorStop(1,'#162943'); ctx.fillStyle=g; ctx.fillRect(0,0,width,height); ctx.globalAlpha=0.08; for(let i=0;i<3;i++){ const cx=Math.random()*width, cy=Math.random()*height, r=Math.random()*200+120; const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,r); rg.addColorStop(0,'#fff'); rg.addColorStop(1,'transparent'); ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); } ctx.globalAlpha=1; }
 
     function addFlake(){ const r=Math.pow(Math.random(),2)*2.2+0.6; flakes.push(new Flake(rand(0,width), -10, r)); }
@@ -143,12 +129,12 @@
     function bell(panNorm){ if(!soundOn||!actx) return; const now=actx.currentTime; const master=actx.createGain(); master.gain.setValueAtTime(0.0001,now); master.gain.exponentialRampToValueAtTime(0.8, now+0.01); master.gain.exponentialRampToValueAtTime(0.0001, now+1.5); let pan = actx.createStereoPanner? actx.createStereoPanner():null; if(pan) pan.pan.setValueAtTime(clamp(panNorm,-1,1), now); (pan? master.connect(pan):master).connect(actx.destination); const base=[659.26,783.99,880,987.77,1046.5]; const f0=base[(Math.random()*base.length)|0]*rand(0.98,1.02); part(1.0,0.6,1.2,'sine'); part(2.41,0.25,1.0,'sine'); part(3.79,0.15,0.9,'triangle'); part(5.2,0.07,0.6,'triangle'); const click=actx.createOscillator(); const cg=actx.createGain(); click.type='square'; click.frequency.setValueAtTime(f0*1.5, now); cg.gain.setValueAtTime(0.12, now); cg.gain.exponentialRampToValueAtTime(0.0001, now+0.08); click.connect(cg).connect(master); click.start(now); click.stop(now+0.09); function part(mul,g0,dec,type){ const o=actx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0*mul, now); const g=actx.createGain(); g.gain.setValueAtTime(g0, now); g.gain.exponentialRampToValueAtTime(0.0001, now+dec); o.connect(g).connect(master); o.start(now); o.stop(now+dec);} }
 
     // input
-    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr; for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ firework(L.x,L.y); breakIce(L.x,L.y); logos.splice(i,1); return; } }
-      let hit=false; for(let i=special.length-1;i>=0;i--){ const f=special[i]; if(f.hit(px,py)){ for(let k=0;k<((60+f.r*2)|0);k++) dust.push(new Dust(f.x+rand(-2,2), f.y+rand(-2,2))); const pan=(px/width)*2-1; bell(pan); sparkBurst(f.x,f.y, ((60+f.r*3)|0)); breakIce(f.x,f.y); special.splice(i,1); hit=true; break; } } if(!hit) breakIce(px,py); });
+    canvas.addEventListener('pointerdown', (e)=>{ ensureAudio(); document.getElementById('hint').style.display='none'; const rect=canvas.getBoundingClientRect(); const px=(e.clientX-rect.left)*dpr; const py=(e.clientY-rect.top)*dpr; for(let i=logos.length-1;i>=0;i--){ const L=logos[i]; if(L.hit(px,py)){ firework(L.x,L.y); logos.splice(i,1); return; } }
+      for(let i=special.length-1;i>=0;i--){ const f=special[i]; if(f.hit(px,py)){ for(let k=0;k<((60+f.r*2)|0);k++) dust.push(new Dust(f.x+rand(-2,2), f.y+rand(-2,2))); const pan=(px/width)*2-1; bell(pan); sparkBurst(f.x,f.y, ((60+f.r*3)|0)); special.splice(i,1); break; } } });
 
     // loop
     let last=performance.now(), elapsed=0, running=true;
-    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; while(flakes.length<targetFlakes) addFlake(); if(Math.random()<specialRate*dt) addSpecial(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=shards.length-1;i>=0;i--){ shards[i].update(dt); if(shards[i].dead()) shards.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } drawFrost(dt); if(shards.length){ ctx.save(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<shards.length;i++) shards[i].draw(); ctx.restore(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); if(shards.length>1500) shards.splice(0, shards.length-1500); requestAnimationFrame(loop); }
+    function loop(now){ if(!running) return; const dt=Math.min(0.05, (now-last)/1000); last=now; elapsed+=dt; while(flakes.length<targetFlakes) addFlake(); if(Math.random()<specialRate*dt) addSpecial(); if(hexOn && Math.random()<logoRate*dt) addLogo(); for(let i=0;i<flakes.length;i++) flakes[i].update(dt); for(let i=special.length-1;i>=0;i--){ special[i].update(dt); if(special[i].isOff()) special.splice(i,1); } for(let i=logos.length-1;i>=0;i--){ logos[i].update(dt); if(logos[i].isOff()) logos.splice(i,1); } for(let i=dust.length-1;i>=0;i--){ dust[i].update(dt); if(dust[i].dead()) dust.splice(i,1);} for(let i=sparks.length-1;i>=0;i--){ sparks[i].update(dt); if(sparks[i].dead()) sparks.splice(i,1);} for(let i=flashes.length-1;i>=0;i--){ flashes[i].update(dt); if(flashes[i].dead()) flashes.splice(i,1);} for(let i=shockwaves.length-1;i>=0;i--){ shockwaves[i].update(dt); if(shockwaves[i].dead()) shockwaves.splice(i,1);} drawBg(); if(xmasOn) drawGarlands(elapsed); for(let i=0;i<flakes.length;i++) flakes[i].draw(); for(let i=0;i<special.length;i++) special[i].draw(); for(let i=0;i<logos.length;i++) logos[i].draw(); for(let i=0;i<dust.length;i++) dust[i].draw(); if(flashes.length||shockwaves.length||sparks.length){ ctx.save(); for(let i=0;i<flashes.length;i++) flashes[i].draw(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<sparks.length;i++) sparks[i].draw(); ctx.restore(); for(let i=0;i<shockwaves.length;i++) shockwaves[i].draw(); } if(xmasOn && Math.random()<0.02) sparkBurst(rand(0,width), rand(height*0.05, height*0.2), (rand(3,6))|0); if(sparks.length>3000) sparks.splice(0, sparks.length-3000); requestAnimationFrame(loop); }
 
     // visibility
     document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ running=false; } else { running=true; last=performance.now(); requestAnimationFrame(loop);} });
@@ -156,7 +142,6 @@
     // UI
     document.getElementById('toggleXmas').onclick=()=>{ xmasOn=!xmasOn; document.getElementById('toggleXmas').textContent = 'Vánoční mód: ' + (xmasOn?'Zap':'Vyp'); };
     document.getElementById('toggleSound').onclick=()=>{ soundOn=!soundOn; if(soundOn) ensureAudio(); document.getElementById('toggleSound').textContent = 'Zvuk: ' + (soundOn?'Zap':'Vyp'); };
-    document.getElementById('toggleIce').onclick=()=>{ iceOn=!iceOn; document.getElementById('toggleIce').textContent = 'Námraza: ' + (iceOn?'Zap':'Vyp'); };
     document.getElementById('toggleHex').onclick=()=>{ hexOn=!hexOn; document.getElementById('toggleHex').textContent = 'Hexagon: ' + (hexOn?'Zap':'Vyp'); };
     document.getElementById('lessG').onclick=()=>{ garlandCount=Math.max(1, garlandCount-1); document.getElementById('gCount').textContent=garlandCount; layoutGarlands(); };
     document.getElementById('moreG').onclick=()=>{ garlandCount=Math.min(6, garlandCount+1); document.getElementById('gCount').textContent=garlandCount; layoutGarlands(); };
