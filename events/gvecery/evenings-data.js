@@ -2,8 +2,193 @@
   "use strict";
 
   window.GRAFIT_EVENINGS = {
-    updated: "2026-07-20",
+    updated: "2026-12-14",
     events: [
+      {
+        id: "art-contest-2026",
+        discordEventId: "1580679038668636190",
+        series: "graphic-evening",
+        status: "upcoming",
+        endsAt: "2026-12-16T21:00:00Z",
+        type: { cs: "Grafický večer · výtvarná soutěž", en: "Graphic Evening · art contest" },
+        title: { cs: "Vánoční art contest", en: "Christmas Art Contest" },
+        date: "2026-12-16",
+        dateLabel: { cs: "16. prosince 2026", en: "16 December 2026" },
+        time: "18:00–22:00",
+        venue: "TH:A-1455 · ggLab",
+        lecturer: "Matej Zeman, Karolína Žatečková, Simona Kácová",
+        image: "/assets/events/graficke-vecery/2026-12-16-art-contest.webp",
+        tags: { cs: ["art contest", "kresba", "2D / 3D", "Vánoce"], en: ["art contest", "drawing", "2D / 3D", "Christmas"] },
+        summary: {
+          cs: "Jeden kompoziční podklad pro všechny. Jak by vypadal na papíře, v digitální malbě nebo jako 3D scéna?",
+          en: "One starting composition for everyone. What would it look like on paper, in a digital painting or as a 3D scene?"
+        },
+        lead: {
+          cs: "Ve středu 16. prosince se v ggLabu potkáme u vánoční výtvarné soutěže. Přineste si oblíbené výtvarné potřeby a vyzkoušejte, co všechno se dá vytvořit ze stejného zadání.",
+          en: "Join us at ggLab on Wednesday 16 December for a Christmas art contest. Bring your favourite tools and see how many different pieces can grow from the same prompt."
+        },
+        notice: { cs: "Připravujeme · výtvarná soutěž", en: "Coming up · art contest" },
+        links: [
+          { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/26340-graficke-vecery-vanocni-art-contest", label: { cs: "Pozvánka na FIT", en: "FIT invitation (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "✦", eyebrow: { cs: "Zadání", en: "The challenge" },
+            title: { cs: "Společná kompozice, vlastní nápad", en: "One composition, your own idea" },
+            paragraphs: {
+              cs: ["Na začátku dostane každý stejný jednoduchý kompoziční podklad. Jakou scénu v něm uvidíte a jak ji zpracujete, je na vás. Můžete kreslit, malovat nebo modelovat ve 3D."],
+              en: ["Everyone starts with the same simple layout. You decide what scene you see in it and how to bring it to life. Draw, paint or build a 3D model."]
+            }
+          },
+          {
+            icon: "✎", eyebrow: { cs: "Na místě", en: "On the day" },
+            title: { cs: "Co si vzít do ggLabu", en: "What to bring" },
+            paragraphs: {
+              cs: ["Přibalte si papír a tužky, tablet nebo notebook s nástroji, ve kterých rádi tvoříte. Začínáme v 18 hodin ve 14. patře budovy FIT, Thákurova 7, Praha 6."],
+              en: ["Pack paper and pencils, a tablet or a laptop with your preferred software. We start at 18:00 on the 14th floor of the FIT building at Thákurova 7, Prague 6."]
+            }
+          }
+        ]
+      },
+      {
+        id: "sifry-a-sifrovaci-hry-2026",
+        discordEventId: "1575572045264326659",
+        series: "graphic-evening",
+        status: "archive",
+        type: { cs: "Grafický večer · šifrovačka", en: "Graphic Evening · puzzle hunt" },
+        title: { cs: "Šifry a šifrovací hry", en: "Ciphers and Puzzle Hunts" },
+        date: "2026-12-01",
+        dateLabel: { cs: "1. prosince 2026", en: "1 December 2026" },
+        time: "18:00–20:00",
+        venue: "TH:A-1455 · ggLab",
+        lecturer: "Ondřej Brém, Jan Matoušek, Marie Kalousková, Martin Šlapák",
+        language: { cs: "čeština", en: "Czech" },
+        image: "/assets/events/graficke-vecery/2026-12-01-sifry.jpg",
+        tags: { cs: ["šifry", "šifrovačky", "herní design", "AI"], en: ["ciphers", "puzzle hunts", "game design", "AI"] },
+        summary: {
+          cs: "Jak se připravuje noční šifrovačka? A poznáte po vyluštění šifry, jestli ji vymyslel člověk, nebo AI?",
+          en: "How do you design an overnight puzzle hunt? Can you tell whether a human or AI wrote a puzzle once you have solved it?"
+        },
+        lead: {
+          cs: "Mezi jednotlivými šiframi vyprávěli hosté o přípravě Dejvické šifrovačky a Hradecké Sovy. Všech devět úloh si můžete vyzkoušet i doma.",
+          en: "Between puzzles, guests shared how they create two Czech puzzle hunts, Dejvická šifrovačka and Hradecká Sova. All nine puzzles are available to try at home."
+        },
+        notice: { cs: "Proběhlo · šifry jsou online", en: "Past event · puzzles available online" },
+        links: [
+          { url: "https://grafit.games/akce/graficky-vecer-2026-12-01/sber/", label: { cs: "Vyluštit šifry", en: "Try the puzzles (in Czech)" } },
+          { url: "https://grafit.games/akce/graficky-vecer-2026-12-01/", label: { cs: "Prezentace a fotky", en: "Slides and photos (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "?", eyebrow: { cs: "Tvorba hry", en: "Game design" },
+            title: { cs: "Od jedné šifry k celé trase", en: "From one puzzle to a whole route" },
+            paragraphs: {
+              cs: ["Marie Kalousková ukázala, jak vznikají zadání pro Dejvickou šifrovačku. Martin Šlapák přiblížil práci organizátorů noční hry Hradecká Sova."],
+              en: ["Marie Kalousková showed how she creates puzzles for Dejvická šifrovačka. Martin Šlapák took us behind the scenes of Hradecká Sova, a puzzle hunt that runs through the night."]
+            }
+          },
+          {
+            icon: "◇", eyebrow: { cs: "Luštění", en: "Solving" },
+            title: { cs: "Člověk, nebo AI?", en: "Human or AI?" },
+            paragraphs: {
+              cs: ["Po každé úloze si luštitelé tipli, kdo ji vytvořil. Na webu Grafit.games si můžete zkusit totéž a ohodnotit, jak vás jednotlivé šifry bavily a jak byly obtížné."],
+              en: ["After each puzzle, participants guessed who had devised it. On Grafit.games you can make your own guesses and rate each puzzle for enjoyment and difficulty."]
+            }
+          }
+        ]
+      },
+      {
+        id: "untangling-surfaces-2026",
+        discordEventId: "1555875272719466618",
+        series: "graphic-evening",
+        status: "archive",
+        type: { cs: "Grafický večer · hostující přednáška", en: "Graphic Evening · guest lecture" },
+        title: { cs: "Untangling Surfaces via Shape and Mesh Repulsion", en: "Untangling Surfaces via Shape and Mesh Repulsion" },
+        date: "2026-10-14",
+        dateLabel: { cs: "14. října 2026", en: "14 October 2026" },
+        time: "19:00",
+        venue: "TH:A-1455 · ggLab",
+        lecturer: "Jiří Minarčík",
+        language: { cs: "angličtina", en: "English" },
+        image: "/assets/events/graficke-vecery/2026-10-14-untangling-surfaces.webp",
+        tags: { cs: ["geometrie", "3D sítě", "optimalizace"], en: ["geometry", "3D meshes", "optimisation"] },
+        summary: {
+          cs: "Jiří Minarčík představil metodu, která odstraňuje průniky trojúhelníků v 3D síti a zachovává přitom jejich sousednost.",
+          en: "Jiří Minarčík presented a way to remove self-intersections from a triangle mesh while keeping its connectivity intact."
+        },
+        lead: {
+          cs: "Jak rozplést povrch, který prochází sám sebou, a přitom zachovat tvar modelu? Jiří Minarčík ukázal postup, který vyvinul s kolegy na Carnegie Mellon University.",
+          en: "How can you untangle a surface that passes through itself while keeping the shape of the model? Jiří Minarčík explained the approach he developed with colleagues at Carnegie Mellon University."
+        },
+        notice: { cs: "Proběhlo · přednáška v angličtině", en: "Past event · talk in English" },
+        links: [
+          { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/26022-graficky-vecer-untangling-surfaces-via-shape-and-mesh-repulsion", label: { cs: "Anotace na FIT", en: "FIT abstract (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "△", eyebrow: { cs: "Geometrie", en: "Geometry" },
+            title: { cs: "Jak opravit síť", en: "How to repair a mesh" },
+            paragraphs: {
+              cs: ["V první fázi se části povrchu navzájem odpuzují. Lokální optimalizace přitom hlídá tvar a kvalitu trojúhelníků. Závěrečný krok odstraní zbývající průniky. Metoda si poradí i s neorientovatelnými povrchy."],
+              en: ["Parts of the surface repel one another while local optimisation controls the shape and quality of the triangles. A final recovery step resolves the remaining intersections. The method also works on non-orientable surfaces."]
+            }
+          },
+          {
+            icon: "✦", eyebrow: { cs: "Host", en: "Speaker" },
+            title: { cs: "Jiří Minarčík", en: "Jiří Minarčík" },
+            paragraphs: {
+              cs: ["Po doktorátu na ČVUT se věnoval výzkumu geometrie na Carnegie Mellon University a na Imperial College London. Na plakátu najdete přednášku pod názvem Untangling Surfaces: Geometry for Repairing 3D Meshes."],
+              en: ["After his PhD at CTU, Jiří pursued geometry research at Carnegie Mellon University and Imperial College London. The poster uses the title Untangling Surfaces: Geometry for Repairing 3D Meshes."]
+            }
+          }
+        ]
+      },
+      {
+        id: "magisterske-studium-grafiky-2026",
+        discordEventId: "1550266111910482060",
+        series: "graphic-evening",
+        status: "archive",
+        type: { cs: "Grafický večer · studentská přednáška", en: "Graphic Evening · student talk" },
+        title: { cs: "Přednáška o magisterském studiu grafiky", en: "Studying Computer Graphics at Master’s Level" },
+        date: "2026-10-01",
+        dateLabel: { cs: "1. října 2026", en: "1 October 2026" },
+        time: "19:30",
+        venue: "TH:A-1455 · ggLab",
+        lecturer: "Josef Jech",
+        language: { cs: "čeština", en: "Czech" },
+        image: "/assets/events/graficke-vecery/2026-10-01-magisterske-studium.webp",
+        tags: { cs: ["magisterské studium", "počítačové vidění", "rendering", "vývoj her"], en: ["master’s studies", "computer vision", "rendering", "game development"] },
+        summary: {
+          cs: "Josef Jech představil specializaci Visual Computing and Game Design z pohledu studenta a ukázal příklady semestrálních prací.",
+          en: "Josef Jech gave a student’s view of the Visual Computing and Game Design specialisation and showed examples of course projects."
+        },
+        lead: {
+          cs: "Co se skrývá za názvy předmětů a jak vypadají semestrální projekty? Josef Jech zahájil podzimní sérii večerem pro zájemce o navazující studium grafiky.",
+          en: "What do course titles mean in practice, and what do students build during the semester? Josef Jech opened the autumn series with a talk for prospective master’s students."
+        },
+        notice: { cs: "Proběhlo · studentská přednáška", en: "Past event · student talk" },
+        links: [
+          { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/25981-graficky-vecer-prednaska-o-magisterskem-studiu-grafiky", label: { cs: "Pozvánka na FIT", en: "FIT invitation (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "◇", eyebrow: { cs: "Studium", en: "Studies" },
+            title: { cs: "Od vidění k vývoji her", en: "From vision to game development" },
+            paragraphs: {
+              cs: ["Přednáška propojila nabídku předmětů na FIT se třemi směry, které mohou studenty lákat při volbě magisterského studia. Jak počítač rozpozná obsah obrazu? Jak z modelu vytvoří snímek? A jak se obojí uplatní ve hrách?"],
+              en: ["The talk connected courses at FIT with three questions that can guide a choice of programme. How does a computer interpret an image? How does it render a scene from a model? And where do these skills come into play in games?"]
+            }
+          },
+          {
+            icon: "▣", eyebrow: { cs: "Zkušenosti", en: "Experience" },
+            title: { cs: "Pohled studenta", en: "A student’s perspective" },
+            paragraphs: {
+              cs: ["Vedle předmětů specializace přišly na řadu i další možnosti studia na FEL ČVUT a MFF UK. Závěrečné ukázky semestrálních prací daly zájemcům představu o tom, čemu se mohou sami věnovat."],
+              en: ["Josef also discussed options at CTU’s Faculty of Electrical Engineering and Charles University’s Faculty of Mathematics and Physics. Examples of student projects closed the evening."]
+            }
+          }
+        ]
+      },
       {
         id: "environment-design-2026",
         series: "course",
@@ -147,6 +332,7 @@
       },
       {
         id: "sweep-line-2026",
+        discordEventId: "1478561995836887131",
         status: "archive",
         type: {
           cs: "Studentská přednáška",
@@ -175,7 +361,6 @@
         },
         credits: "",
         image: "/assets/events/graficke-vecery/sweep-line-2026-03-13.jpg",
-        externalUrl: "https://discord.gg/ySdYZjZT?event=1478561995836887131",
         tags: {
           cs: ["algoritmy", "geometrie", "Voronoi", "ANI-DVG"],
           en: ["algorithms", "geometry", "Voronoi", "ANI-DVG"]
@@ -260,6 +445,7 @@
       },
       {
         id: "art-contest-2025",
+        discordEventId: "1446567728767832094",
         status: "archive",
         type: {
           cs: "Kreativní speciál",
@@ -291,7 +477,6 @@
         },
         credits: "",
         image: "/assets/events/graficke-vecery/art-contest-2025-12-12.png",
-        externalUrl: "https://discord.com/events/1006958076718497833/1446567728767832094",
         tags: {
           cs: ["art contest", "kresba", "2D / 3D", "komunita"],
           en: ["art contest", "drawing", "2D / 3D", "community"]
@@ -357,6 +542,7 @@
       },
       {
         id: "affinity-2025",
+        discordEventId: "1439207972503949463",
         status: "archive",
         type: {
           cs: "Praktický workshop",
@@ -469,46 +655,98 @@
       },
       {
         id: "procedural-caves",
+        discordEventId: "1471961726143696976",
         series: "graphic-evening",
         status: "archive",
-        type: { cs: "Grafický večer · archivní záznam", en: "Graphic Evening · archive record" },
+        type: { cs: "Grafický večer · workshop", en: "Graphic Evening · workshop" },
         title: { cs: "Procedurální generování: jeskyně", en: "Procedural Generation: Caves" },
         shortTitle: { cs: "Procedurální jeskyně", en: "Procedural Caves" },
-        date: "",
-        dateLabel: { cs: "Datum a host budou doplněni", en: "Date and speaker to be added" },
-        time: "",
-        venue: "ggLab · FIT ČVUT",
-        lecturer: "",
+        date: "2026-02-26",
+        dateLabel: { cs: "26. února 2026", en: "26 February 2026" },
+        time: "18:00",
+        venue: "TH:A-1455 · ggLab",
+        lecturer: "Jan Matoušek",
         language: { cs: "čeština", en: "Czech" },
-        credits: "",
-        image: "/assets/projects/gv.png",
-        tags: { cs: ["procedurální generování", "jeskyně", "algoritmy"], en: ["procedural generation", "caves", "algorithms"] },
-        summary: { cs: "Archivní záznam Grafického večera o procedurálním generování jeskynních struktur. Přesný termín, hosta a podklady ještě ověřujeme.", en: "An archive record of a Graphic Evening on procedural cave generation. The exact date, speaker and materials are still being verified." },
-        lead: { cs: "Téma je v archivu doplněno, zatím bez neověřených údajů o termínu a hostovi.", en: "The topic has been restored to the archive without adding unverified date or speaker details." },
-        notice: { cs: "Proběhlo · otevřeno i mimo FIT · údaje doplňujeme", en: "Completed · open beyond FIT · details being added" },
-        sections: [{ icon: "⌁", eyebrow: { cs: "Archivní doplnění", en: "Archive update" }, title: { cs: "Záznam čeká na ověření podkladů", en: "The record is awaiting source verification" }, paragraphs: { cs: ["Večer patří do úplného archivu série. Jakmile budou k dispozici původní podklady, doplníme datum, hosta, anotaci a případnou oficiální grafiku."], en: ["This evening belongs in the complete series archive. Once the original materials are available, we will add the date, speaker, description and official artwork where applicable."] } }]
+        image: "/assets/events/graficke-vecery/2026-02-26-jeskyne.webp",
+        tags: { cs: ["procedurální generování", "jeskyně", "algoritmy", "workshop"], en: ["procedural generation", "caves", "algorithms", "workshop"] },
+        summary: {
+          cs: "Jak z náhodně vyplněné mřížky vznikne mapa podzemí? Jan Matoušek ukázal postup na interaktivních příkladech v prohlížeči.",
+          en: "How do you turn a random grid into a cave map? Jan Matoušek demonstrated the process with interactive examples in the browser."
+        },
+        lead: {
+          cs: "V prvním workshopu o procedurálním generování si účastníci s Janem Matouškem naprogramovali vlastní generátor 2D jeskyní. Začínali s náhodnou mřížkou a postupně v ní vytvářeli místnosti a chodby.",
+          en: "In the first procedural generation workshop, participants joined Jan Matoušek to build a 2D cave generator. They started with a random grid and gradually shaped rooms and passages."
+        },
+        notice: { cs: "Proběhlo · záznam online", en: "Past event · recording available" },
+        links: [
+          { url: "https://www.youtube.com/watch?v=TGBCmmFJocs", label: { cs: "Přehrát záznam", en: "Watch the recording (in Czech)" } },
+          { url: "https://gitlab.fit.cvut.cz/matouj10/procgen", label: { cs: "Podklady na GitLabu (přihlášení)", en: "Workshop files (sign-in required)" } },
+          { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/24299-graficky-vecer-proceduralni-generovani-workshop", label: { cs: "Pozvánka na FIT", en: "FIT invitation (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "⌁", eyebrow: { cs: "Postup", en: "Method" },
+            title: { cs: "Od mřížky k mapě", en: "From grid to map" },
+            paragraphs: {
+              cs: ["Která políčka budou skála a která volný prostor? Na změnách několika pravidel bylo vidět, jak se mění obrysy jeskyní i to, zda se dá projít mezi jednotlivými místnostmi."],
+              en: ["Which cells should be solid rock and which should be open space? Changing a few rules altered both the outline of each cave and the paths connecting its rooms."]
+            }
+          },
+          {
+            icon: "▶", eyebrow: { cs: "Praktická část", en: "Hands-on session" },
+            title: { cs: "Vyrobme si jeskyni!", en: "Let’s make a cave!" },
+            paragraphs: {
+              cs: ["K práci stačily základy programování a webový prohlížeč. Jestli si chcete postup projít vlastním tempem, pusťte si záznam workshopu. Zdrojové soubory najdete po přihlášení na fakultním GitLabu."],
+              en: ["The exercises required a browser and basic programming skills. Follow the recording at your own pace and sign in to the faculty GitLab to access the source files."]
+            }
+          }
+        ]
       },
       {
         id: "pub-quiz",
+        discordEventId: "1481391391438536827",
         series: "graphic-evening",
         status: "archive",
-        type: { cs: "Grafický večer · komunitní speciál", en: "Graphic Evening · community special" },
+        type: { cs: "Grafický večer · týmový kvíz", en: "Graphic Evening · team quiz" },
         title: { cs: "Pub quiz", en: "Pub Quiz" },
-        shortTitle: { cs: "Pub quiz", en: "Pub Quiz" },
-        date: "",
-        dateLabel: { cs: "Datum bude doplněno", en: "Date to be added" },
-        time: "",
-        venue: "ggLab · FIT ČVUT",
-        lecturer: "",
+        date: "2026-03-25",
+        dateLabel: { cs: "25. března 2026", en: "25 March 2026" },
+        time: "18:00",
+        venue: "TH:A-1455 · ggLab",
         language: { cs: "čeština", en: "Czech" },
-        credits: "",
-        image: "/assets/projects/gv.png",
-        tags: { cs: ["pub quiz", "komunita", "grafika"], en: ["pub quiz", "community", "graphics"] },
-        summary: { cs: "Komunitní speciál Grafických večerů. Přesný termín a původní podklady ještě ověřujeme.", en: "A community special in the Graphic Evenings series. The exact date and original materials are still being verified." },
-        lead: { cs: "Pub quiz je znovu uveden v úplném archivu, bez domýšlení chybějících údajů.", en: "The Pub Quiz is restored to the complete archive without inventing missing details." },
-        notice: { cs: "Proběhlo · otevřeno i mimo FIT · údaje doplňujeme", en: "Completed · open beyond FIT · details being added" },
-        sections: [{ icon: "?", eyebrow: { cs: "Archivní doplnění", en: "Archive update" }, title: { cs: "Komunitní speciál", en: "Community special" }, paragraphs: { cs: ["Akci ponecháváme v archivu jako doložený název. Datum, přesnější popis a obrazové podklady doplníme po jejich ověření."], en: ["The event remains in the archive under its documented title. Its date, fuller description and images will be added after verification."] } }]
+        image: "/assets/events/graficke-vecery/2026-03-25-pub-quiz.webp",
+        tags: { cs: ["pub quiz", "hry", "filmy", "anime"], en: ["pub quiz", "games", "films", "anime"] },
+        summary: {
+          cs: "Herní světy, filmové hlášky a znělky anime. V ggLabu soutěžily týmy až pěti hráčů.",
+          en: "Game worlds, film quotes and anime theme tunes. Teams of up to five competed at ggLab."
+        },
+        lead: {
+          cs: "Stačí vám první takty znělky k poznání seriálu? Březnový pub quiz spojil v ggLabu fanoušky her, filmů a anime krátce před Game Jamem.",
+          en: "Can you name a series from the opening bars of its theme tune? The March pub quiz brought fans of games, films and anime together at ggLab shortly before the Game Jam."
+        },
+        notice: { cs: "Proběhlo · týmový kvíz", en: "Past event · team quiz" },
+        links: [
+          { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/24522-graficky-vecer-pub-quiz", label: { cs: "Pozvánka na FIT", en: "FIT invitation (in Czech)" } }
+        ],
+        sections: [
+          {
+            icon: "?", eyebrow: { cs: "Otázky", en: "Questions" },
+            title: { cs: "Co poznáte po sluchu?", en: "What do you recognise by ear?" },
+            paragraphs: {
+              cs: ["V kvízu se hodila paměť na filmové repliky i hudební motivy. Na své si přišli také hráči, kteří znají příběhy a postavy svých oblíbených her do posledního detailu."],
+              en: ["A good ear for film dialogue and musical themes came in handy, as did a detailed knowledge of the characters and stories behind favourite games."]
+            }
+          },
+          {
+            icon: "✦", eyebrow: { cs: "Týmy", en: "Teams" },
+            title: { cs: "Setkání před Game Jamem", en: "Meeting before the Game Jam" },
+            paragraphs: {
+              cs: ["V jednom týmu mohlo soutěžit nejvýše pět lidí. Kvíz byl zároveň příležitostí poznat spoluhráče, se kterými by se dalo na Game Jamu pustit do tvorby vlastní hry."],
+              en: ["Each team could have up to five players. The quiz also gave participants a chance to meet people to make a game with at the upcoming Game Jam."]
+            }
+          }
+        ]
       }
-   ]
+    ]
   };
 }());
