@@ -64,6 +64,24 @@
         lecturer: "Ondřej Brém, Jan Matoušek, Marie Kalousková, Martin Šlapák",
         language: { cs: "čeština", en: "Czech" },
         image: "/assets/events/graficke-vecery/2026-12-01-sifry.jpg",
+        gallery: {
+          credit: "Grafit.games",
+          source: "https://grafit.games/akce/graficky-vecer-2026-12-01/#fotky",
+          photos: [
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-07.jpg", caption: { cs: "Představení hry „Lidé, nebo AI?“ v ggLabu", en: "Introducing the “Humans or AI?” challenge at ggLab" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-04.jpg", caption: { cs: "Luštitelé s připravenými zadáními u stolů", en: "Solvers with puzzle sheets spread out on the tables" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-03.jpg", caption: { cs: "Marie Kalousková představuje Dejvickou šifrovačku z roku 2021", en: "Marie Kalousková introduces the 2021 Dejvická šifrovačka puzzle hunt" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-10.jpg", caption: { cs: "Úvod do šifrovacích her pohledem ze zadní řady", en: "An introduction to puzzle hunts, seen from the back row" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-02.jpg", caption: { cs: "Papírové skládačky mezi notebooky pořadatelů", en: "Folded paper puzzles among the organisers’ laptops" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-01.jpg", caption: { cs: "Host večera vysvětluje základní principy řešení šifer", en: "A guest explains the basics of solving ciphers" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-11.jpg", caption: { cs: "Modrý lev na plátně při vyprávění o Dejvické šifrovačce", en: "The blue lion on screen during the talk about Dejvická šifrovačka" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-12.jpg", caption: { cs: "Tým luštitelů sleduje výklad nad rozloženými úlohami", en: "A team follows the talk with puzzles laid out in front of them" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-08.jpg", caption: { cs: "Na závěr pořadatelé představují adventní kalendář Grafit.games", en: "The organisers unveil the Grafit.games Advent calendar" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-09.jpg", caption: { cs: "Potlesk v učebně na konci večera", en: "Applause in the classroom at the end of the evening" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-05.jpg", solution: true, caption: { cs: "Vyplněné zadání obrázkové šifry", en: "A completed picture puzzle sheet" } },
+            { src: "/assets/events/graficke-vecery/2026-12-01/foto-06.jpg", solution: true, caption: { cs: "Detail složené papírové šifry s písmeny", en: "A close-up of the solved folded-paper letter puzzle" } }
+          ]
+        },
         tags: { cs: ["šifry", "šifrovačky", "herní design", "AI"], en: ["ciphers", "puzzle hunts", "game design", "AI"] },
         summary: {
           cs: "Jak se připravuje noční šifrovačka? A poznáte po vyluštění šifry, jestli ji vymyslel člověk, nebo AI?",
@@ -477,6 +495,13 @@
         },
         credits: "",
         image: "/assets/events/graficke-vecery/art-contest-2025-12-12.png",
+        gallery: {
+          credit: "FIT ČVUT",
+          source: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/pravidelne-akce/24596-graficke-vecery",
+          photos: [
+            { src: "/assets/events/graficke-vecery/2025-12-12/foto-01.webp", caption: { cs: "Soutěžící při kreslení na papír a práci s grafikou na notebooku", en: "Contestants drawing on paper and working on laptops" } }
+          ]
+        },
         tags: {
           cs: ["art contest", "kresba", "2D / 3D", "komunita"],
           en: ["art contest", "drawing", "2D / 3D", "community"]
@@ -715,6 +740,13 @@
         venue: "TH:A-1455 · ggLab",
         language: { cs: "čeština", en: "Czech" },
         image: "/assets/events/graficke-vecery/2026-03-25-pub-quiz.webp",
+        gallery: {
+          credit: "FIT ČVUT",
+          source: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/pravidelne-akce/24596-graficke-vecery",
+          photos: [
+            { src: "/assets/events/graficke-vecery/2026-03-25/foto-01.webp", caption: { cs: "Hráči u společného stolu během březnového kvízu v ggLabu", en: "Players around a table during the March quiz at ggLab" } }
+          ]
+        },
         tags: { cs: ["pub quiz", "hry", "filmy", "anime"], en: ["pub quiz", "games", "films", "anime"] },
         summary: {
           cs: "Herní světy, filmové hlášky a znělky anime. V ggLabu soutěžily týmy až pěti hráčů.",
