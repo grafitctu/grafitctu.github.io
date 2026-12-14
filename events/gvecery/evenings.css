@@ -29,3 +29,60 @@ img[src$="/grafit_bw.png"] { filter: brightness(0) invert(1); }
   .nav { gap: 12px; }
   .detail-hero { padding-block: 34px 14px; }
 }
+
+/* Evening photographs */
+.photo-cover { display: block; position: relative; }
+.card .photo-cover img, .hero-card .photo-cover img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.photo-cover span {
+  position: absolute; right: 16px; bottom: 14px; padding: 6px 13px;
+  background: #070b18e8; border: 1px solid #ffffff47; border-radius: 20px;
+  font-size: .86rem; font-weight: 650; color: white;
+}
+.photo-cover:hover span, .photo-cover:focus-visible span { color: var(--cyan); border-color: var(--cyan); }
+[data-photo-jump] { display: inline-block; margin-top: 16px; }
+[data-gallery] { margin-top: 54px; scroll-margin-top: 100px; }
+.gallery-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; margin-bottom: 20px; }
+.gallery-heading h2 { font-size: clamp(1.6rem, 3vw, 2rem); line-height: 1.2; margin: 0; letter-spacing: -.03em; }
+.gallery-heading span { font-size: .94rem; color: var(--muted); }
+.gallery-heading a { color: var(--cyan); text-underline-offset: 3px; }
+.photo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.photo-grid button { display: block; border-radius: 14px; padding: 0; border: 0; background: var(--surface); overflow: hidden; cursor: zoom-in; }
+.photo-grid button:only-child { grid-column: 1/-1; }
+.photo-grid img { display: block; aspect-ratio: 16/10; width: 100%; object-fit: cover; }
+.photo-grid button:only-child img { aspect-ratio: auto; }
+.photo-grid button:hover { outline: 2px solid var(--cyan); outline-offset: 1px; }
+[data-gallery] :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.photo-solutions { margin-top: 22px; background: var(--surface); border-radius: 14px; border: 1px solid var(--line); }
+.photo-solutions summary { cursor: pointer; color: var(--amber); font-weight: 650; padding: 16px 20px; }
+.photo-solutions .photo-grid { padding: 0 16px 16px; grid-template-columns: 1fr 1fr; }
+.photo-solutions img { object-fit: contain; background: var(--bg); }
+.photo-viewer {
+  width: min(94vw, 1320px); max-width: none; max-height: 96dvh;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 12px 18px 18px;
+}
+.photo-viewer::backdrop { background: #030613eb; }
+body:has(.photo-viewer[open]) { overflow: hidden; }
+.photo-viewer figure { margin: 10px 0; }
+.photo-viewer img { display: block; width: 100%; height: auto; max-height: 66vh; max-height: 66dvh; object-fit: contain; }
+.photo-viewer figcaption { margin-top: 12px; text-align: center; color: var(--text); line-height: 1.4; }
+.viewer-toolbar, .viewer-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.viewer-toolbar { font-variant-numeric: tabular-nums; color: var(--muted); }
+.photo-viewer button { font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--line); border-radius: 24px; cursor: pointer; padding: 8px 18px; min-height: 44px; }
+.photo-viewer button:hover { border-color: var(--cyan); }
+.photo-viewer [data-close] { width: 44px; padding: 0; font-size: 1.55rem; line-height: 1; }
+@media (min-width: 800px) {
+  .photo-grid:has(> :nth-child(10):last-child) > :is(:first-child, :nth-child(7)) { grid-column: span 2; grid-row: span 2; }
+  .photo-grid:has(> :nth-child(10):last-child) > :is(:first-child, :nth-child(7)) img { height: 100%; }
+}
+@media (max-width: 799px) {
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .photo-grid button { border-radius: 10px; }
+  .photo-viewer { padding: 9px 10px 14px; }
+  .photo-viewer img { max-height: 62vh; max-height: 62dvh; }
+  .photo-viewer button { padding: 8px 12px; font-size: .9rem; }
+}
+@media (max-height: 540px) {
+  .photo-viewer img { max-height: 50vh; max-height: 50dvh; }
+  .photo-viewer figure { margin: 4px 0; }
+  .photo-viewer figcaption { font-size: .85rem; margin-top: 5px; }
+}
