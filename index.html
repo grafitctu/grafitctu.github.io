@@ -656,6 +656,19 @@
 
     const EVENTS = [
       {
+        id:"e-art-contest-2026",
+        title:{ cs:"Vánoční art contest 2026", en:"Christmas Art Contest 2026" },
+        blurb:{
+          cs:"Grafický večer v ggLabu (TH:A-1455). Co vznikne ze stejné předlohy na papíře, v digitální malbě nebo ve 3D?",
+          en:"A Graphic Evening at ggLab (TH:A-1455). How would you turn the same composition into a drawing, a digital painting or a 3D scene?"
+        },
+        img:"assets/events/graficke-vecery/2026-12-16-art-contest.webp",
+        href:{ cs:"events/gvecery/event.html?id=art-contest-2026", en:"events/gvecery/en/event.html?id=art-contest-2026" },
+        tags:["event","graphic-evenings","art","community"],
+        date:{ cs:"16. 12. 2026 · 18:00–22:00", en:"16 Dec 2026 · 18:00–22:00" },
+        dateInBody:true
+      },
+      {
         id:"e-noc-vedy-2026",
         title:{ cs:"Noc vědy 2026: Komunikace", en:"Science Night 2026: Communication" },
         blurb:{ cs:"Když se potká člověk, obraz a hra. ggLab, SAGElab a UXLab: hry, sdílený obraz a uživatelské testování.", en:"Where people, images and games meet. ggLab, SAGElab and UXLab: games, shared displays and usability testing." },
@@ -1576,7 +1589,7 @@
         create("div","absolute inset-0 bg-gradient-to-t from-black/50 to-transparent","")
       );
 
-      if(item.date){
+      if(item.date && !item.dateInBody){
         imgBox.appendChild(
           create(
             "span",
@@ -1608,6 +1621,11 @@
       headerRow.appendChild(h3);
       headerRow.appendChild(spanKind);
       body.appendChild(headerRow);
+
+      // Posters with text at the top need an unobstructed thumbnail.
+      if(item.dateInBody && item.date){
+        body.appendChild(create("span","mt-2 text-sm font-medium text-cyan-300",getLocalized(item.date)));
+      }
 
       const p = document.createElement("p");
       p.className = "mt-2 text-sm leading-relaxed text-neutral-300/90";
