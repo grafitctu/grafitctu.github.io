@@ -849,6 +849,18 @@
     ];
 
     const SHOWCASE = [
+      { id:"sc-mvt-aquarium",
+        title:{cs:"Akvárium na kostce",en:"Aquarium on a Cube"},
+        author:"Jela Fabianová",
+        course:"BI-MVT",
+        blurb:{
+          cs:"Rybka vypadá, jako by plavala uvnitř kostky. Jela v Blenderu nastavila kameru podle polohy projektoru, aby obraz na hranách kostky plynule navazoval.",
+          en:"A fish appears to swim inside a solid cube. Jela placed the virtual camera in Blender at the projector’s position so the image lines up across the edges of the cube."
+        },
+        img:"/assets/showcase/mvt-aquarium.webp",
+        video:"/assets/showcase/mvt-aquarium.mp4",
+        caption:{cs:"Projekce a původní animace · 14 s",en:"Projection and original animation · 14 s"},
+        tags:["mvt","videomapping","blender","madmapper"] },
       { id:"sc-vivid-dreams",
         title:{cs:"Vivid Dreams",en:"Vivid Dreams"},
         blurb:{
@@ -1571,6 +1583,34 @@
       return a;
     }
 
+    function showcaseVideo(item){
+      const article = create("article", "col-span-full grid items-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neutral-900 to-black lg:grid-cols-2 scroll-mt-24");
+      article.id = item.id;
+      const player = create("video", "aspect-video w-full bg-black");
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = "none";
+      player.poster = item.img;
+      player.src = item.video;
+      player.setAttribute("aria-label", getLocalized(item.title) + " · " + getLocalized(item.caption));
+      player.setAttribute("aria-describedby", item.id + "-description");
+      const body = create("div", "p-5 sm:p-7 lg:px-9");
+      body.appendChild(create("p", "text-xs font-semibold tracking-widest text-cyan-300", item.course));
+      body.appendChild(create("h3", "mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl", getLocalized(item.title)));
+      body.appendChild(create("p", "mt-1 font-medium text-neutral-200", item.author));
+      const description = create("p", "mt-3 max-w-prose text-sm leading-relaxed text-neutral-300 sm:text-base", getLocalized(item.blurb));
+      description.id = item.id + "-description";
+      body.appendChild(description);
+      const tags = create("div", "card-tags");
+      item.tags.forEach(tag => tags.appendChild(create("span", "card-tag", "#" + tag)));
+      body.appendChild(tags);
+      const link = create("a", "mt-4 inline-flex items-center gap-2 text-sm text-cyan-300 hover:underline", getLocalized(item.caption));
+      link.href = item.video;
+      body.appendChild(link);
+      article.append(player, body);
+      return article;
+    }
+
     function card(item, kind){
       const a = create(
         "a",
@@ -1687,7 +1727,7 @@
       const S = $("#showcaseGrid");
       if (S) {
         S.innerHTML = "";
-        SHOWCASE.filter(filterFn).forEach(it => S.appendChild(card(it,"showcase")));
+        SHOWCASE.filter(filterFn).forEach(it => S.appendChild(it.video ? showcaseVideo(it) : card(it,"showcase")));
       }
 
       const C = $("#coursesGrid");
@@ -1733,11 +1773,8 @@
       const q = (searchEl?.value || "").trim().toLowerCase();
 
       const filterFn = (item) => {
-        const titleText = getLocalized(item.title).toLowerCase();
-        const blurbText = getLocalized(item.blurb).toLowerCase();
-        const tagsText = (item.tags || []).join(" ").toLowerCase();
-
-        const text = `${titleText} ${blurbText} ${tagsText}`;
+        const text = [getLocalized(item.title), getLocalized(item.blurb), item.author, item.course, ...(item.tags || [])]
+          .filter(Boolean).join(" ").toLowerCase();
 
         const matchQ = !q || text.includes(q);
         const matchTags =
