@@ -110,6 +110,46 @@
       }
       .work-triptych > span:nth-child(2) img { height: 180%; }
     }
+    .work-gallery {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #07090c;
+    }
+    .work-gallery > a {
+      display: block;
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+    .work-gallery img { width: 100%; height: 100%; object-fit: cover; }
+    /* Leave the editor controls visible in the full-size map only. */
+    #sc-mvt-fantasy-world-builder img {
+      object-position: center 21%;
+      transform-origin: center 21%;
+      transform: scale(1.31);
+    }
+    .work-options {
+      position: absolute;
+      bottom: .7rem;
+      left: .7rem;
+      display: flex;
+      padding: 3px;
+      background: rgb(5 8 12 / 90%);
+      border: 1px solid rgb(255 255 255 / 24%);
+      border-radius: 999px;
+    }
+    .work-options button {
+      font-size: .8125rem;
+      font-weight: 600;
+      min-height: 2rem;
+      padding: .3rem .75rem;
+      border-radius: 999px;
+    }
+    .work-options button:hover { background: rgb(255 255 255 / 16%); }
+    .work-options button[aria-pressed=true] { color: #04252d; background: #a5f3fc; }
+    .work-options button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+    .work-gallery > a:focus-visible { outline: 3px solid #a5f3fc; outline-offset: -4px; }
     .card-body {
       display: flex;
       min-width: 0;
@@ -398,7 +438,7 @@
         </div>
         <h2 id="showcase" class="mt-1 scroll-mt-24 text-2xl font-bold tracking-tight" data-i18n-key="secShowcaseTitle">Studentská tvorba</h2>
       </div>
-      <div id="showcaseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10"></div>
+      <div id="showcaseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 xl:grid-cols-4 gap-6 mb-10"></div>
 
       <!-- Courses -->
       <div class="mb-4">
@@ -897,6 +937,7 @@
 
     const SHOWCASE = [
       { id:"sc-mvt-aquarium",
+        spotlight:true,
         title:{cs:"Akvárium na kostce",en:"Aquarium on a Cube"},
         author:"Jela Fabianová",
         course:"BI-MVT",
@@ -936,6 +977,57 @@
         ],
         href:"https://ni-ccc.github.io/projects/salas_simulator/",
         tags:["ccc","vr","godot"] },
+      { id:"sc-mvt-fractals",
+        title:{cs:"Fraktály na tváři",en:"Fractals on a Face"},
+        author:"Adam-Petr Skokan",
+        course:"BI-MVT",
+        blurb:{
+          cs:"Fialové křivky kopírují víčka, nos i rty figuríny. Aby na její tvář přesně promítl animaci Mandelbrotovy množiny, vymodeloval Adam-Petr hlavu podle fotografií v Blenderu.",
+          en:"Violet lines trace the eyelids, nose and lips of a mannequin. Adam-Petr used photos to model the head in Blender so he could align his projection of the animated Mandelbrot set with the face."
+        },
+        img:"/assets/showcase/mvt-fractals.webp",
+        video:"/assets/showcase/mvt-fractals.mp4",
+        caption:{cs:"Ukázka projekce bez zvuku · 13 s",en:"Silent projection excerpt · 13 s"},
+        tags:["mvt","videomapping","blender"] },
+      { id:"sc-mvt-fantasy-world-builder",
+        title:{cs:"Fantasy World Builder",en:"Fantasy World Builder"},
+        author:"Jakub Jan Vítkovský",
+        course:"BI-MVT",
+        blurb:{
+          cs:"Jakubův editor vygeneruje celý svět. Pak stačí jediný tah štětcem a ostrov protne průliv. Na obou snímcích zůstává kamera na místě.",
+          en:"Jakub’s editor generates an entire world. A single stroke of the water brush then cuts a channel through the island. The camera stays in the same position in both views."
+        },
+        gallery:[
+          {src:"/assets/showcase/mvt-world-before.webp",label:{cs:"Před tahem",en:"Before"},alt:{cs:"Hornatý ostrov s lesy a úzkými pásy pevniny uprostřed mapy",en:"A mountainous island with forests and narrow strips of land in the middle of the map"}},
+          {src:"/assets/showcase/mvt-world-after.webp",label:{cs:"Po tahu",en:"After"},alt:{cs:"Stejný ostrov rozdělený novým průlivem s útesy po obou stranách",en:"The same island split by a new channel with cliffs on both sides"}}
+        ],
+        tags:["mvt","threejs","webgl"] },
+      { id:"sc-vhs-city-of-masks",
+        title:{cs:"City of Masks",en:"City of Masks"},
+        author:"Kazety Entertainment",
+        course:"BI-VHS",
+        blurb:{
+          cs:"V téhle detektivce vyjdete z amerického bistra s červenými boxy rovnou na náplavku. Při modelování kamenných oblouků se Patrik Cinert inspiroval pražským Palackého mostem.",
+          en:"In this detective game, you step out of an American diner with red booths and onto a riverside promenade. Patrik Cinert took inspiration from Prague’s Palacký Bridge when modelling the stone arches."
+        },
+        gallery:[
+          {src:"/assets/showcase/vhs-masks-diner.webp",label:{cs:"V bistru",en:"Inside the diner"},alt:{cs:"Červená sedadla a závěsné lampy nad černobílou dlažbou bistra",en:"Red booths and pendant lights above the diner’s black and white tiles"}},
+          {src:"/assets/showcase/vhs-masks-bridge.webp",label:{cs:"Pod mostem",en:"Under the bridge"},alt:{cs:"Svítící nápis Mask Diner vedle schodiště na kamenný most",en:"The glowing Mask Diner sign by a stairway up to the stone bridge"}}
+        ],
+        tags:["vhs","3d","gamedev"] },
+      { id:"sc-vhs-mystical-express",
+        title:{cs:"Mystical Express",en:"Mystical Express"},
+        author:"Ondřej Kašpar · Mystical Express",
+        course:"BI-VHS",
+        blurb:{
+          cs:"Vlak duchů stojí na místě. Za okny se pohybují koleje, lesy a hory. Ondřej vytvořil lokomotivu i jídelní vůz v Blenderu pomocí skriptů v Pythonu s asistencí Claude Code.",
+          en:"The ghost train stands still while tracks, forests and mountains slide past its windows. Ondřej built the locomotive and dining car in Blender using Python scripts with help from Claude Code."
+        },
+        gallery:[
+          {src:"/assets/showcase/vhs-express-locomotive.webp",label:{cs:"Lokomotiva",en:"Locomotive"},alt:{cs:"Zelená parní lokomotiva se zlatým lemováním na pozadí nočních hor",en:"A green steam locomotive with gold trim against mountains at night"}},
+          {src:"/assets/showcase/vhs-express-restaurant.webp",label:{cs:"Jídelní vůz",en:"Dining car"},alt:{cs:"Řady červených sedadel pod zlatými lampami v jídelním voze",en:"Rows of red seats under golden lamps in the dining car"}}
+        ],
+        tags:["vhs","blender","unity"] },
       { id:"sc-vivid-dreams",
         title:{cs:"Vivid Dreams",en:"Vivid Dreams"},
         blurb:{
@@ -1658,9 +1750,7 @@
       return a;
     }
 
-    function showcaseVideo(item){
-      const article = create("article", "col-span-full grid items-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neutral-900 to-black lg:grid-cols-2 scroll-mt-24");
-      article.id = item.id;
+    function showcasePlayer(item){
       const player = create("video", "aspect-video w-full bg-black");
       player.controls = true;
       player.playsInline = true;
@@ -1669,6 +1759,13 @@
       player.src = item.video;
       player.setAttribute("aria-label", getLocalized(item.title) + " · " + getLocalized(item.caption));
       player.setAttribute("aria-describedby", item.id + "-description");
+      return player;
+    }
+
+    function showcaseVideo(item){
+      const article = create("article", "col-span-full grid items-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neutral-900 to-black lg:grid-cols-2 scroll-mt-24");
+      article.id = item.id;
+      const player = showcasePlayer(item);
       const body = create("div", "p-5 sm:p-7 lg:px-9");
       body.appendChild(create("p", "text-xs font-semibold tracking-widest text-cyan-300", item.course));
       body.appendChild(create("h3", "mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl", getLocalized(item.title)));
@@ -1686,7 +1783,40 @@
       return article;
     }
 
+    function showcaseGallery(item){
+      const figure = create("figure", "work-gallery");
+      const full = document.createElement("a");
+      full.title = getLocalized({cs:"Otevřít celý snímek",en:"Open full image"});
+      const image = document.createElement("img");
+      image.loading = "lazy";
+      image.decoding = "async";
+      full.appendChild(image);
+      const options = create("div", "work-options");
+      options.setAttribute("role", "group");
+      options.setAttribute("aria-label", getLocalized(item.title));
+
+      function select(view) {
+        image.alt = getLocalized(view.alt);
+        image.src = view.src;
+        full.href = view.src;
+        full.setAttribute("aria-label", full.title + " · " + image.alt);
+        buttons.forEach((button, i) => button.setAttribute("aria-pressed", item.gallery[i] === view));
+      }
+      const buttons = item.gallery.map(view => {
+        const button = create("button", "", getLocalized(view.label));
+        button.type = "button";
+        button.addEventListener("click", () => select(view));
+        return button;
+      });
+      options.append(...buttons);
+      select(item.gallery[0]);
+      figure.append(full, options);
+      return figure;
+    }
+
     function cardImages(item, kind){
+      if (item.video) return showcasePlayer(item);
+      if (item.gallery) return showcaseGallery(item);
       if (item.stills) {
         const panel = create("div", "work-stills");
         if (item.stills.length === 3) panel.classList.add("work-triptych");
@@ -1739,17 +1869,23 @@
     }
 
     function card(item, kind){
+      const interactive = item.gallery || item.video;
       const a = create(
-        "a",
-        "card group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-neutral-900 to-black",
+        interactive ? "article" : "a",
+        (interactive ? "flex flex-col lg:col-span-3 xl:col-span-2 " : "card group ") +
+        "relative h-full overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-neutral-900 to-black",
         ""
       );
-      setLinkBehavior(a, item.href || "#");
+      if (!interactive) setLinkBehavior(a, item.href || "#");
 
-      if (item.stills) {
+      // Six tracks at lg fit either three regular cards or two interactive works.
+      if (kind === "showcase" && !interactive) {
+        if (item.stills?.length === 3) a.classList.add("work-panoramic", "lg:col-span-4", "xl:col-span-3");
+        else a.classList.add("lg:col-span-2", "xl:col-span-1");
+      }
+      if (item.stills || interactive) {
         a.id = item.id;
         a.classList.add("scroll-mt-32");
-        if (item.stills.length === 3) a.classList.add("work-panoramic", "lg:col-span-2", "xl:col-span-3");
       }
       a.appendChild(cardImages(item, kind));
 
@@ -1785,6 +1921,7 @@
       const p = document.createElement("p");
       p.className = "mt-2 text-sm leading-relaxed text-neutral-300/90";
       p.textContent = getLocalized(item.blurb);
+      if (item.video) p.id = item.id + "-description";
       body.appendChild(p);
 
       if((item.tags || []).length){
@@ -1829,7 +1966,7 @@
       const S = $("#showcaseGrid");
       if (S) {
         S.innerHTML = "";
-        SHOWCASE.filter(filterFn).forEach(it => S.appendChild(it.video ? showcaseVideo(it) : card(it,"showcase")));
+        SHOWCASE.filter(filterFn).forEach(it => S.appendChild(it.spotlight ? showcaseVideo(it) : card(it,"showcase")));
       }
 
       const C = $("#coursesGrid");
