@@ -63,6 +63,53 @@
     .card:hover .thumb {
       transform: scale(1.08);
     }
+    /* Preserve the full square render. Frame the VR views separately so the
+       handheld controllers don't obscure the farm at thumbnail size. */
+    .work-stills {
+      display: grid;
+      aspect-ratio: 1;
+      gap: 3px;
+      background: #07090c;
+    }
+    .work-stills > span { position: relative; overflow: hidden; }
+    .work-stills img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .work-panoramic { container-type: inline-size; }
+    .work-triptych { grid-template: 50% 1fr / 1fr 1fr; }
+    .work-triptych > span:first-child { grid-column: 1 / -1; }
+    .work-triptych > span:first-child img {
+      max-width: none;
+      width: 124%;
+      left: -13%;
+      object-position: left top;
+    }
+    .work-triptych > span:nth-child(2) img { height: 180%; object-position: left top; }
+    .work-triptych > span:last-child img { height: 113%; object-position: 64% top; }
+    @media (min-width: 1024px) {
+      .work-triptych {
+        aspect-ratio: 2 / 1;
+        height: calc((100cqw - 1.5rem - 2px) / 2);
+        grid-template: 100% / 1.28fr 1.1fr 1fr;
+      }
+      .work-triptych > span:first-child { grid-column: auto; }
+      .work-triptych > span:nth-child(2) { order: -1; }
+      .work-triptych > span:nth-child(2) img { height: 170%; }
+      .work-panoramic .card-body > p:last-of-type { max-width: 76ch; }
+      .work-triptych > span:first-child img { height: 181%; object-position: 14% top; }
+    }
+    @media (min-width: 1280px) {
+      .work-triptych {
+        aspect-ratio: 3 / 1;
+        height: calc((100cqw - 3rem - 4px) / 3);
+        grid-template-columns: 1fr 1.65fr 1fr;
+      }
+      .work-triptych > span:nth-child(2) img { height: 180%; }
+    }
     .card-body {
       display: flex;
       min-width: 0;
@@ -861,6 +908,34 @@
         video:"/assets/showcase/mvt-aquarium.mp4",
         caption:{cs:"Projekce a původní animace · 14 s",en:"Projection and original animation · 14 s"},
         tags:["mvt","videomapping","blender","madmapper"] },
+      { id:"sc-pg1-hairball",
+        title:{cs:"Chlupatá koule",en:"Hairball"},
+        author:"Jakub Votrubec",
+        course:"NI-PG1",
+        blurb:{
+          cs:"V protisvětle jsou vidět jednotlivá vlákna. Jakubův ray tracer vykreslil scénu Hairball z téměř 2,9 milionu trojúhelníků.",
+          en:"Backlighting picks out individual strands. Jakub’s ray tracer rendered the Hairball scene from nearly 2.9 million triangles."
+        },
+        stills:[
+          {src:"/assets/showcase/pg1-hairball.png", alt:{cs:"Zlatá vlákna na obrysu koule a jejich odrazy na stěnách",en:"A sphere lit from above, with gold strands around its edge and reflections on the walls"}}
+        ],
+        href:"https://github.com/MasterVotr/Raytracer",
+        tags:["pg1","raytracing","bvh"] },
+      { id:"sc-ccc-salas",
+        title:{cs:"Salaš Simulátor VR",en:"Salaš Simulator VR"},
+        author:"Daniel Breiner",
+        course:"NI-CCC",
+        blurb:{
+          cs:"Na slovenské salaši si v roli bači můžete podojit krávu, sklidit zeleninu nebo zahrát na fujaru. Daniel vytvořil scénu v Godotu pro headset Oculus Quest.",
+          en:"Step into the shoes of a Slovak shepherd. Milk a cow, pick vegetables or play the fujara, a traditional long flute. Daniel built the scene in Godot for the Oculus Quest."
+        },
+        stills:[
+          {src:"/assets/showcase/ccc-salas-hens.webp", alt:{cs:"Slepice ve výběhu u dřevěného kurníku",en:"Hens in a pen beside a wooden chicken coop"}},
+          {src:"/assets/showcase/ccc-salas-cow.webp", alt:{cs:"Černobílá kráva u ohrady",en:"A black and white cow by the fence"}},
+          {src:"/assets/showcase/ccc-salas-fujara.webp", alt:{cs:"Zdobená fujara před kolibou s červenou střechou",en:"A decorated fujara in front of a red-roofed shepherd’s hut"}}
+        ],
+        href:"https://ni-ccc.github.io/projects/salas_simulator/",
+        tags:["ccc","vr","godot"] },
       { id:"sc-vivid-dreams",
         title:{cs:"Vivid Dreams",en:"Vivid Dreams"},
         blurb:{
@@ -1611,13 +1686,22 @@
       return article;
     }
 
-    function card(item, kind){
-      const a = create(
-        "a",
-        "card group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-neutral-900 to-black",
-        ""
-      );
-      setLinkBehavior(a, item.href || "#");
+    function cardImages(item, kind){
+      if (item.stills) {
+        const panel = create("div", "work-stills");
+        if (item.stills.length === 3) panel.classList.add("work-triptych");
+        for (const still of item.stills) {
+          const image = document.createElement("img");
+          image.loading = "lazy";
+          image.decoding = "async";
+          image.alt = getLocalized(still.alt);
+          image.src = still.src;
+          const frame = document.createElement("span");
+          frame.appendChild(image);
+          panel.appendChild(frame);
+        }
+        return panel;
+      }
 
       const aspect = (kind === "event") ? "aspect-[16/9]" : "aspect-[2/1]";
       const imgBox = create(
@@ -1651,8 +1735,23 @@
           )
         );
       }
+      return imgBox;
+    }
 
-      a.appendChild(imgBox);
+    function card(item, kind){
+      const a = create(
+        "a",
+        "card group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-neutral-900 to-black",
+        ""
+      );
+      setLinkBehavior(a, item.href || "#");
+
+      if (item.stills) {
+        a.id = item.id;
+        a.classList.add("scroll-mt-32");
+        if (item.stills.length === 3) a.classList.add("work-panoramic", "lg:col-span-2", "xl:col-span-3");
+      }
+      a.appendChild(cardImages(item, kind));
 
       const body = create("div","card-body p-4","");
       const headerRow = document.createElement("div");
@@ -1669,11 +1768,14 @@
         research:{ cs:"výzkum", en:"research" },
         showcase:{ cs:"projekt", en:"project" }
       };
-      spanKind.textContent = getLocalized(kindLabels[kind] || kind);
+      spanKind.textContent = item.course || getLocalized(kindLabels[kind] || kind);
 
       headerRow.appendChild(h3);
       headerRow.appendChild(spanKind);
       body.appendChild(headerRow);
+      if (item.author) {
+        body.appendChild(create("p", "mt-1 text-sm font-medium text-cyan-300", item.author));
+      }
 
       // Posters with text at the top need an unobstructed thumbnail.
       if(item.dateInBody && item.date){
