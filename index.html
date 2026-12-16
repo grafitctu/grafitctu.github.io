@@ -987,6 +987,7 @@
         },
         img:"/assets/showcase/mvt-fractals.webp",
         video:"/assets/showcase/mvt-fractals.mp4",
+        videoPreview:true,
         caption:{cs:"Ukázka projekce bez zvuku · 13 s",en:"Silent projection excerpt · 13 s"},
         tags:["mvt","videomapping","blender"] },
       { id:"sc-mvt-fantasy-world-builder",
@@ -1750,6 +1751,46 @@
       return a;
     }
 
+    const pausedPreviews = new Set();
+    const previewCleanup = [];
+    function watchVideoPreview(player, id){
+      player.defaultMuted = true;
+      player.muted = true;
+      if (!window.IntersectionObserver || navigator.connection?.saveData) return;
+
+      let visible = false;
+      function sync(){
+        player.loop = !motionPreference?.matches;
+        if (!visible || document.hidden || !player.loop) {
+          player.pause();
+        } else if (!pausedPreviews.has(id)) {
+          // A browser may block autoplay. The poster and controls still work.
+          player.play().catch(() => {});
+        }
+      }
+
+      // Remember a visitor's pause across scrolling, filters and language changes.
+      player.addEventListener("pause", () => {
+        if (visible && !document.hidden && player.loop) pausedPreviews.add(id);
+      });
+      player.addEventListener("play", () => pausedPreviews.delete(id));
+      const observer = new IntersectionObserver(entries => {
+        if (!player.isConnected) return;
+        visible = entries[entries.length - 1].intersectionRatio >= 0.25;
+        sync();
+      }, {threshold: 0.25});
+      observer.observe(player);
+      document.addEventListener("visibilitychange", sync);
+      motionPreference?.addEventListener?.("change", sync);
+      previewCleanup.push(() => {
+        visible = false;
+        observer.disconnect();
+        document.removeEventListener("visibilitychange", sync);
+        motionPreference?.removeEventListener?.("change", sync);
+        player.pause();
+      });
+    }
+
     function showcasePlayer(item){
       const player = create("video", "aspect-video w-full bg-black");
       player.controls = true;
@@ -1757,6 +1798,7 @@
       player.preload = "none";
       player.poster = item.img;
       player.src = item.video;
+      if (item.videoPreview) watchVideoPreview(player, item.id);
       player.setAttribute("aria-label", getLocalized(item.title) + " · " + getLocalized(item.caption));
       player.setAttribute("aria-describedby", item.id + "-description");
       return player;
@@ -1965,6 +2007,7 @@
 
       const S = $("#showcaseGrid");
       if (S) {
+        previewCleanup.splice(0).forEach(dispose => dispose());
         S.innerHTML = "";
         SHOWCASE.filter(filterFn).forEach(it => S.appendChild(it.spotlight ? showcaseVideo(it) : card(it,"showcase")));
       }
@@ -2223,14 +2266,14 @@
     document.getElementById("btn-lang-cs")?.addEventListener("click", ()=>setLanguage("cs"));
     document.getElementById("btn-lang-en")?.addEventListener("click", ()=>setLanguage("en"));
 
-    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
     // init
     updateLangToggleUI();
     renderTags();
     applyStaticTexts();
     applyFilter();
-    if (!prefersReduced) {
+    if (!motionPreference?.matches) {
       particles(document.getElementById("heroCanvas"), { N: 42, speed: .4 });
       particles(document.getElementById("areaCanvas"), { N: 48, speed: .35 });
     }
