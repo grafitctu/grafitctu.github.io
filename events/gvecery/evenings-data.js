@@ -2,13 +2,13 @@
   "use strict";
 
   window.GRAFIT_EVENINGS = {
-    updated: "2026-12-14",
+    updated: "2026-12-17",
     events: [
       {
         id: "art-contest-2026",
         discordEventId: "1580679038668636190",
         series: "graphic-evening",
-        status: "upcoming",
+        status: "archive",
         endsAt: "2026-12-16T21:00:00Z",
         type: { cs: "Grafický večer · výtvarná soutěž", en: "Graphic Evening · art contest" },
         title: { cs: "Vánoční art contest", en: "Christmas Art Contest" },
@@ -16,18 +16,18 @@
         dateLabel: { cs: "16. prosince 2026", en: "16 December 2026" },
         time: "18:00–22:00",
         venue: "TH:A-1455 · ggLab",
-        lecturer: "Matej Zeman, Karolína Žatečková, Simona Kácová",
+        lecturer: "Matěj Zeman, Karolína Žatečková, Simona Kácová",
         image: "/assets/events/graficke-vecery/2026-12-16-art-contest.webp",
         tags: { cs: ["art contest", "kresba", "2D / 3D", "Vánoce"], en: ["art contest", "drawing", "2D / 3D", "Christmas"] },
         summary: {
-          cs: "Jeden kompoziční podklad pro všechny. Jak by vypadal na papíře, v digitální malbě nebo jako 3D scéna?",
-          en: "One starting composition for everyone. What would it look like on paper, in a digital painting or as a 3D scene?"
+          cs: "Soutěžící mohli stejnou předlohu rozvinout v kresbu na papíře, digitální malbu nebo 3D scénu.",
+          en: "Contestants could turn the same starting composition into a drawing on paper, a digital painting or a 3D scene."
         },
         lead: {
-          cs: "Ve středu 16. prosince se v ggLabu potkáme u vánoční výtvarné soutěže. Přineste si oblíbené výtvarné potřeby a vyzkoušejte, co všechno se dá vytvořit ze stejného zadání.",
-          en: "Join us at ggLab on Wednesday 16 December for a Christmas art contest. Bring your favourite tools and see how many different pieces can grow from the same prompt."
+          cs: "Ve středu 16. prosince se v ggLabu konal Vánoční art contest. Pořadatelé zadali všem stejnou kompozici a výběr námětu i techniky nechali na soutěžících.",
+          en: "On Wednesday 16 December, ggLab hosted the Christmas Art Contest. The organisers provided a common composition and left the choice of subject and medium to the contestants."
         },
-        notice: { cs: "Připravujeme · výtvarná soutěž", en: "Coming up · art contest" },
+        notice: { cs: "Proběhlo · tvorba ve 2D a 3D", en: "Past event · 2D and 3D art" },
         links: [
           { url: "https://fit.cvut.cz/cs/zivot-na-fit/aktualne/udalosti/26340-graficke-vecery-vanocni-art-contest", label: { cs: "Pozvánka na FIT", en: "FIT invitation (in Czech)" } }
         ],
@@ -36,16 +36,16 @@
             icon: "✦", eyebrow: { cs: "Zadání", en: "The challenge" },
             title: { cs: "Společná kompozice, vlastní nápad", en: "One composition, your own idea" },
             paragraphs: {
-              cs: ["Na začátku dostane každý stejný jednoduchý kompoziční podklad. Jakou scénu v něm uvidíte a jak ji zpracujete, je na vás. Můžete kreslit, malovat nebo modelovat ve 3D."],
-              en: ["Everyone starts with the same simple layout. You decide what scene you see in it and how to bring it to life. Draw, paint or build a 3D model."]
+              cs: ["Každý dostal na začátku jednoduchou předlohu. Úkolem bylo najít v ní vlastní scénu a zpracovat ji ve dvou nebo třech rozměrech."],
+              en: ["Everyone started with a simple layout. The challenge was to imagine a scene within it and bring it to life in two or three dimensions."]
             }
           },
           {
-            icon: "✎", eyebrow: { cs: "Na místě", en: "On the day" },
-            title: { cs: "Co si vzít do ggLabu", en: "What to bring" },
+            icon: "✎", eyebrow: { cs: "V ggLabu", en: "At ggLab" },
+            title: { cs: "Od tužky po 3D modelování", en: "From pencil sketches to 3D modelling" },
             paragraphs: {
-              cs: ["Přibalte si papír a tužky, tablet nebo notebook s nástroji, ve kterých rádi tvoříte. Začínáme v 18 hodin ve 14. patře budovy FIT, Thákurova 7, Praha 6."],
-              en: ["Pack paper and pencils, a tablet or a laptop with your preferred software. We start at 18:00 on the 14th floor of the FIT building at Thákurova 7, Prague 6."]
+              cs: ["Soutěž začala v 18 hodin ve 14. patře budovy FIT v Thákurově ulici 7 v Praze 6. Soutěžící mohli kreslit tužkou na papír, malovat na tabletu nebo modelovat na notebooku."],
+              en: ["The contest started at 18:00 on the 14th floor of the FIT building at Thákurova 7, Prague 6. Contestants could draw with pencil and paper, paint on a tablet or model in 3D on a laptop."]
             }
           }
         ]
