@@ -110,8 +110,41 @@
   function letter(x,y,s){
     return '<path transform="translate('+xy(32+x,32+y)+') scale('+fixed(s)+') translate(-48 -50)" d="'+letters[0][1]+'"/>';
   }
-  const logo=document.querySelector('#grafit-logo');
-  const cover=document.querySelector('#grafit-welcome');
+  let logo=document.querySelector('#grafit-logo');
+  let toggle=logo;
+  let cover=document.querySelector('#grafit-welcome');
+  const lang=document.documentElement.lang;
+  const labels=lang==='cs' ? ['Přeskočit úvod','Animace loga'] :
+    lang==='ja' ? ['イントロをスキップ','ロゴアニメーション'] : ['Skip intro','Logo animation'];
+  if(!logo){
+    const link=document.querySelector('.site-header .brand-link');
+    const image=link?.querySelector('img');
+    if(!image)return;
+    const group=document.createElement('div');
+    group.className='grafit-brand-group';
+    link.before(group);
+    logo=document.createElement('div');
+    logo.id='grafit-logo';
+    image.replaceWith(logo);
+    toggle=document.createElement('button');
+    toggle.className='grafit-motion-toggle';
+    toggle.type='button';
+    toggle.textContent='Ⅱ';
+    toggle.setAttribute('aria-label',labels[1]);
+    toggle.title=labels[1];
+    toggle.setAttribute('aria-pressed','true');
+    group.append(link,toggle);
+  }
+  if(!cover){
+    cover=document.createElement('button');
+    cover.id='grafit-welcome';
+    cover.type='button';
+    cover.hidden=true;
+    const caption=document.createElement('span');
+    caption.textContent=labels[0];
+    cover.append(caption);
+    document.body.prepend(cover);
+  }
   const root=document.documentElement;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ns='http://www.w3.org/2000/svg';
@@ -131,11 +164,12 @@
     cancelAnimationFrame(frameId);
     clearTimeout(timer);
     glyph.innerHTML=still;
-    logo.disabled=reduced.matches;
-    if(!enabled || !visible || document.hidden || opening || reduced.matches)return;
+    toggle.disabled=reduced.matches;
+    if(!enabled || !visible || document.hidden || opening || reduced.matches || document.body.classList.contains('is-presenting'))return;
     timer=setTimeout(()=>{
       const start=performance.now();
       function tick(now){
+        if(document.hidden || document.body.classList.contains('is-presenting')){schedule();return}
         const t=(now-start)/1000;
         if(t>=5){schedule();return}
         const u=Math.min(t,5-t);
@@ -149,9 +183,10 @@
       frameId=requestAnimationFrame(tick);
     },75000);
   }
-  logo.addEventListener('click',()=>{
+  toggle.addEventListener('click',()=>{
     enabled=!enabled;
-    logo.setAttribute('aria-pressed',String(enabled));
+    toggle.setAttribute('aria-pressed',String(enabled));
+    if(toggle!==logo)toggle.textContent=enabled?'Ⅱ':'▶';
     schedule();
   });
   document.addEventListener('visibilitychange',schedule);
@@ -165,14 +200,14 @@
 
   if(!root.classList.contains('grafit-pending'))return;
   root.classList.remove('grafit-pending');
-  if(reduced.matches || location.hash || window.scrollY)return;
+  if(reduced.matches || location.hash || window.scrollY || document.body.classList.contains('is-presenting'))return;
   opening=true;
   const art=makeArt('-34 -6 132 76');
   cover.append(art);
   const caption=cover.querySelector('span');
   const controller=new AbortController();
   const options={signal:controller.signal};
-  const surfaces=document.querySelectorAll('body > :is(a,section,nav,div):not([inert])');
+  const surfaces=[...document.body.children].filter(item=>item!==cover && !item.inert && !['SCRIPT','STYLE','LINK'].includes(item.tagName));
   let raf;
   const fallback=setTimeout(finish,8500);
   function finish(){
@@ -219,7 +254,6 @@
     caption.style.opacity=1-ease(seconds,4.35,4.8);
     raf=requestAnimationFrame(position);
   }
-  try{sessionStorage.setItem('grafit-home-welcome','seen')}catch{}
   root.classList.add('grafit-playing');
   surfaces.forEach(item=>item.inert=true);
   cover.hidden=false;
