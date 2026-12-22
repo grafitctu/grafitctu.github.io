@@ -140,15 +140,15 @@
   art.setAttribute('aria-hidden','true');
   art.setAttribute('class','brand-art');
   const rest=9.18, cycle=15000, hold=75000;
-  function draw(t){
+  function draw(t,node=art){
     // Leave room for the expanding halves and the moving G in a shallow header.
     const s=.72+.28*(ease(t,7.12,8.29)-ease(t,9.58,10.43));
-    art.innerHTML='<g transform="translate(32 32) scale('+fixed(s)+') translate(-32 -32)">'+longLoop(t)+'</g>';
+    node.innerHTML='<g transform="translate(32 32) scale('+fixed(s)+') translate(-32 -32)">'+longLoop(t)+'</g>';
   }
   draw(rest);
   link.setAttribute('aria-label','GRAFIT · FIT CTU IN PRAGUE');
   link.querySelector('.brand-fallback').replaceWith(art);
-  let request=0, timer=0, visible=false, enabled=true, first=true;
+  let request=0, timer=0, visible=false, enabled=true;
   function stop(){
     clearTimeout(timer);
     cancelAnimationFrame(request);
@@ -159,7 +159,6 @@
   }
   function play(){
     if(!allowed())return;
-    first=false;
     const start=performance.now();
     function tick(now){
       const ms=Math.max(0,now-start);
@@ -176,7 +175,7 @@
     button.title=label;
     button.setAttribute('aria-label',label);
     button.classList.toggle('is-off',!enabled);
-    if(allowed())timer=setTimeout(play,first?5000:hold);
+    if(allowed())timer=setTimeout(play,hold);
   }
   button.addEventListener('click',()=>{
     enabled=!enabled;
@@ -192,4 +191,74 @@
   },{threshold:.75});
   observer.observe(link);
   schedule();
+
+  // Run the opening section once per tab. The same vector drawing then docks
+  // in the header without loading a second logo or a video.
+  const root=document.documentElement;
+  if(root.classList.contains('intro-pending')){
+    root.classList.remove('intro-pending');
+    if(!reduced.matches && !location.hash && !window.scrollY){
+      const cover=document.querySelector('.welcome');
+      const logo=art.cloneNode(false);
+      logo.removeAttribute('class');
+      cover.append(logo);
+      const caption=cover.querySelector('span');
+      const controller=new AbortController();
+      const options={signal:controller.signal};
+      const surfaces=document.querySelectorAll('body > header, body > main, body > footer');
+      let raf, startTime;
+      const fallback=setTimeout(finish,8500);
+      function finish(){
+        if(controller.signal.aborted)return;
+        controller.abort();
+        clearTimeout(fallback);
+        cancelAnimationFrame(raf);
+        cover.hidden=true;
+        logo.remove();
+        surfaces.forEach(item=>item.inert=false);
+        root.classList.remove('intro-playing');
+        root.style.removeProperty('--reveal');
+        schedule();
+      }
+      function position(now){
+        if(startTime===undefined)startTime=now;
+        const seconds=Math.max(0,now-startTime)/1000;
+        if(seconds>=5.6 || window.scrollY || reduced.matches){finish();return}
+        const time=Math.min(rest,.15+seconds*2.02);
+        const progress=ease(seconds,4.55,5.6);
+        const target=art.getBoundingClientRect();
+        const width=cover.clientWidth,height=cover.clientHeight;
+        const size=Math.min(.82*width,1.05*height,1000);
+        const x=(width-size)/2, y=(height-size*76/132)/2;
+        logo.style.width=size+'px';
+        logo.style.height=(size*76/132)+'px';
+        logo.style.transform='translate3d('+(x+(target.left-x)*progress)+'px,'+
+          (y+(target.top-y)*progress)+'px,0) scale('+(1+(target.width/size-1)*progress)+')';
+        if(seconds<4.52 || !logo.dataset.settled){
+          draw(time,logo);
+          if(time===rest)logo.dataset.settled="true";
+        }
+        caption.style.opacity=1-ease(seconds,4.35,4.8);
+        if(seconds>=4.55)root.style.setProperty('--reveal',ease(seconds,4.88,5.58));
+        raf=requestAnimationFrame(position);
+      }
+      try{sessionStorage.setItem('taipei-welcome','seen')}catch{}
+      root.classList.add('intro-playing');
+      surfaces.forEach(item=>item.inert=true);
+      cover.hidden=false;
+      cover.addEventListener('click',finish,options);
+      window.addEventListener('keydown',e=>{
+        if(['Escape','Enter',' ','Tab','ArrowDown','PageDown'].includes(e.key)){
+          if(e.key!=='Tab')e.preventDefault();
+          finish();
+        }
+      },options);
+      for(const type of ['pagehide','wheel','touchmove','hashchange']){
+        window.addEventListener(type,finish,{...options,passive:true});
+      }
+      reduced.addEventListener('change',finish,options);
+      document.addEventListener('visibilitychange',finish,options);
+      position(performance.now());
+    }
+  }
 })();
