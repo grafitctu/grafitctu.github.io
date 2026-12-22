@@ -278,10 +278,36 @@
       .card, .card .thumb, .course-card, .skip-link { transition: none; }
       .card:hover, .course-card:hover { transform: none; }
     }
+
+    /* Keep the page in layout while the opening wordmark lands on the hero. */
+    html.grafit-pending { background:#070b12 }
+    .grafit-pending body, .grafit-playing #grafit-logo svg { visibility:hidden }
+    #grafit-logo { color:white; padding:0; border:0; background:none }
+    #grafit-logo svg { width:100%; height:100%; display:block }
+    #grafit-welcome[hidden] { display:none }
+    #grafit-welcome { position:fixed; inset:0; z-index:200; width:100%; height:100%; overflow:hidden; padding:0; border:0; background:none; color:#f3f5fa; cursor:pointer }
+    #grafit-welcome::before { content:""; position:absolute; inset:0; background:#070b12; opacity:var(--shade,1) }
+    #grafit-welcome svg { position:absolute; left:0; top:0; transform-origin:0 0; pointer-events:none; max-width:none }
+    #grafit-welcome span { position:absolute; right:5%; bottom:max(28px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; padding:12px 0; color:#b8c8d8; font-size:15px; font-weight:600 }
+    #grafit-welcome span::after { content:"→"; color:#67e8f9; font-size:21px }
+    #grafit-welcome:hover span, #grafit-welcome:focus-visible span { color:#67e8f9 }
+    #grafit-welcome:focus-visible { outline:2px solid #67e8f9; outline-offset:-4px }
   </style>
+<script>
+  // Prevent a flash of the page, but never block it on a slow or missing script.
+  try {
+    if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        !sessionStorage.getItem('grafit-home-welcome')) {
+      document.documentElement.classList.add('grafit-pending');
+      setTimeout(() => document.documentElement.classList.remove('grafit-pending'), 2000);
+    }
+  } catch { /* Storage is optional. */ }
+</script>
+  <script defer src="./grafit-welcome.js"></script>
 </head>
 
 <body class="min-h-screen text-white bg-gradient-dark">
+  <button type="button" id="grafit-welcome" hidden><span data-i18n-key="welcomeSkip">Přeskočit úvod</span></button>
   <a class="skip-link" href="#main" data-i18n-key="skipToContent">Přeskočit na obsah</a>
 
   <!-- horní progress pruh -->
@@ -308,9 +334,10 @@
       </div>
 
       <div class="flex items-start gap-4 sm:gap-6">
-        <img src="assets/logos/grafit_bw.png" style="filter: brightness(0) invert(1)"
-             alt="GRAFIT Research Group"
-             class="h-12 w-12 sm:h-14 sm:w-14 shrink-0">
+        <button id="grafit-logo" class="h-12 w-12 sm:h-14 sm:w-14 shrink-0" type="button"
+                aria-pressed="true" aria-label="Animace loga GRAFIT" title="Animace loga GRAFIT">
+          <img src="assets/logos/grafit_bw.png" style="filter: brightness(0) invert(1)" alt="GRAFIT Research Group">
+        </button>
         <div class="min-w-0">
           <p class="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300/80" data-i18n-key="heroEyebrow">FIT ČVUT · Praha</p>
           <h1 class="text-2xl sm:text-5xl font-extrabold tracking-tight" data-i18n-key="heroTitle">
@@ -608,6 +635,8 @@
 
         footerText: "© GRAFIT Research Group · Fakulta informačních technologií ČVUT v Praze",
 
+        logoMotion: "Animace loga GRAFIT",
+        welcomeSkip: "Přeskočit úvod",
         langToggleCs: "CZ",
         langToggleEn: "EN",
 
@@ -665,6 +694,8 @@
 
         footerText: "© GRAFIT Research Group · Faculty of Information Technology, Czech Technical University in Prague",
 
+        logoMotion: "GRAFIT logo animation",
+        welcomeSkip: "Skip intro",
         langToggleCs: "CZ",
         langToggleEn: "EN",
 
@@ -687,6 +718,9 @@
     function applyStaticTexts() {
       document.documentElement.lang = currentLang;
       document.title = t("pageTitle");
+      const logo = document.getElementById("grafit-logo");
+      logo.title = t("logoMotion");
+      logo.setAttribute("aria-label", t("logoMotion"));
       const description = document.querySelector('meta[name="description"]');
       if (description) description.setAttribute("content", t("pageDescription"));
       document.querySelectorAll("[data-i18n-key]").forEach(el => {
