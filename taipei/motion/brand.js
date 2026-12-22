@@ -242,7 +242,6 @@
         if(seconds>=4.55)root.style.setProperty('--reveal',ease(seconds,4.88,5.58));
         raf=requestAnimationFrame(position);
       }
-      try{sessionStorage.setItem('taipei-welcome','seen')}catch{}
       root.classList.add('intro-playing');
       surfaces.forEach(item=>item.inert=true);
       cover.hidden=false;
