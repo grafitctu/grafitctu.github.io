@@ -2,7 +2,7 @@
   "use strict";
 
   window.GRAFIT_EVENINGS = {
-    updated: "2026-12-17",
+    updated: "2027-01-01",
     events: [
       {
         id: "art-contest-2026",
@@ -18,6 +18,15 @@
         venue: "TH:A-1455 · ggLab",
         lecturer: "Matěj Zeman, Karolína Žatečková, Simona Kácová",
         image: "/assets/events/graficke-vecery/2026-12-16-art-contest.webp",
+        gallery: {
+          credit: "GRAFIT",
+          photos: [
+            { src: "/assets/events/graficke-vecery/2026-12-16/foto-01.jpg", caption: { cs: "Soutěžící při práci v ggLabu na Vánočním art contestu", en: "Contestants at work in ggLab during the Christmas Art Contest" } },
+            { src: "/assets/events/graficke-vecery/2026-12-16/foto-02.jpg", caption: { cs: "Portrét kreslený barevnými gelovými pery", en: "Drawing a portrait with coloured gel pens" } },
+            { src: "/assets/events/graficke-vecery/2026-12-16/foto-03.jpg", caption: { cs: "Kresba na tabletu podle předlohy v telefonu", en: "Sketching on a tablet with a reference image on a phone" } },
+            { src: "/assets/events/graficke-vecery/2026-12-16/foto-04.jpg", caption: { cs: "Jeden zobák a dvě nohy. Sedm různých kachen podle stejné předlohy.", en: "One beak and two feet. Seven different ducks drawn from the same template." } }
+          ]
+        },
         tags: { cs: ["art contest", "kresba", "2D / 3D", "Vánoce"], en: ["art contest", "drawing", "2D / 3D", "Christmas"] },
         summary: {
           cs: "Soutěžící mohli stejnou předlohu rozvinout v kresbu na papíře, digitální malbu nebo 3D scénu.",
