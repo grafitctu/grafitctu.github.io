@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+
+<html lang="cs"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="noindex" name="robots"/><title>Cvičení 09 · GIMP · pluginy v C/C++ a Pythonu | PGA · GRAFIT</title><link href="../../../materialy/reader.css" rel="stylesheet"/><script defer="" src="../../../materialy/reader.js"></script></head><body data-course="pga" data-page="pga/cviceni/09/index.html"><a class="skip" href="#content">Přeskočit na obsah</a><header class="toolbar"><nav aria-label="Výuková knihovna"><a href="../../../index.html" id="grafit-lecture-return">← Všechny předměty</a><a data-subject="pga" href="../../index.html" id="grafit-course-link">PGA</a><a href="../index.html">Cvičení</a></nav><div class="controls"><button aria-pressed="false" id="mode" type="button">Prezentace</button><button aria-expanded="false" id="notes-toggle" type="button">Poznámky</button><button aria-label="Změnit světlý a tmavý vzhled" id="theme" type="button">Vzhled</button><button id="print" type="button">Tisk / PDF</button></div></header><main id="content"><section class="intro"><p class="eyebrow">PGA · školní podklady</p><h1>Cvičení 09 · GIMP · pluginy v C/C++ a Pythonu</h1><p class="byline">Jiří Chludil, Matěj Zeman · převzato 2. 1. 2027</p><p class="provenance">Převzaté zadání Courses; verze nástrojů a příklady zůstávají podle původního podkladu (včetně starších verzí Blenderu a GIMPu). <a href="https://courses.fit.cvut.cz/BI-PGA/tutorials/09/index.html">Původní stránka Courses ↗</a></p><p><a download="" href="../offline.zip">Podklady ke cvičením offline ↓</a></p></section><div class="content">
+<section class="doc-section level-1 lesson"><h2 id="_cíl-cvičení"><a aria-hidden="true" class="anchor" href="#_cíl-cvičení"></a>Cíl cvičení</h2><p><strong>Cílem cvičení je demonstrovat tvorbu zásuvného modulu do aplikace GIMP s využitím jazyka <span class="keepword">C/C++</span> </strong>
+<strong>Cílem cvičení je demonstrovat tvorbu zásuvného modulu do aplikace GIMP s využitím jazyka Python </strong></p></section>
+<section class="doc-section level-1 lesson"><h2 id="_osnova"><a aria-hidden="true" class="anchor" href="#_osnova"></a>Osnova</h2><div class="ulist"><ul><li>Demonstrace zásuvného modulu Negace (verze 1) bez UI</li><li>Demonstrace zásuvného modulu Negace (verze 2) bez UI</li><li>Demonstrace zásuvného modulu <span class="keepword">add-color</span> s UI</li><li>Procvičení <span class="keepword">-</span> úprava <span class="keepword">add-color</span></li><li>Instalace vývojového prostředí a nástrojů</li><li>Zdroje a příklady</li><li>Ukázkové příklady</li></ul></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_vývojové-prostředí"><a aria-hidden="true" class="anchor" href="#_vývojové-prostředí"></a>Vývojové prostředí</h2><section class="doc-section level-2"><h3 id="_cc"><a aria-hidden="true" class="anchor" href="#_cc"></a><span class="keepword">C/C++</span></h3><section class="doc-section level-3"><h4 id="_os-linux"><a aria-hidden="true" class="anchor" href="#_os-linux"></a>OS Linux</h4><div class="olist arabic"><ol class="arabic"><li>Nainstalovat <a href="https://www.gimp.org/downloads/">GIMP</a></li><li>Naistalovat <span class="keepword">gimptool-2.0</span>  apt install <span class="keepword">libgimp2.0-dev</span></li><li>Naistalujte Editor gedit, nano, Netbeans nebo co chcete</li></ol></div></section>
+<section class="doc-section level-3"><h4 id="_os-windows"><a aria-hidden="true" class="anchor" href="#_os-windows"></a>OS Windows</h4><section class="admonition-block warning" role="doc-notice"><h6 class="block-title label-only"><span class="title-label">Varování: </span></h6><p>Složitá instalace kompilátoru, doporučujeme použít VirtualBox a dál postupovat dle Linuxu</p></section>
+<div class="olist arabic"><ol class="arabic"><li>Image se systémem pro <a href="https://www.virtualbox.org">Virtualbox</a></li><li>viz bod 1. Linux</li></ol></div></section></section>
+<section class="doc-section level-2"><h3 id="_python"><a aria-hidden="true" class="anchor" href="#_python"></a>Python</h3><section class="doc-section level-3"><h4 id="_os-linux-a-os-windows"><a aria-hidden="true" class="anchor" href="#_os-linux-a-os-windows"></a>OS Linux a OS Windows</h4><div class="ulist"><ul><li>v principu je potřeba jen textový editor</li><li>není potřeba kompilovat</li></ul></div></section></section></section>
+<section class="doc-section level-1 lesson"><h2 id="_demonstrace-zásuvného-modulu-inverze-bez-ui-fragmenty-z-přednášky"><a aria-hidden="true" class="anchor" href="#_demonstrace-zásuvného-modulu-inverze-bez-ui-fragmenty-z-přednášky"></a>Demonstrace zásuvného modulu Inverze bez UI (fragmenty z přednášky)</h2><div class="olist arabic"><ol class="arabic"><li>Stáhněte <a href="../assets/4250aef7294590-demo1.zip">Demo1</a></li><li>Zkompilujte a naistalujte</li><li>Oveřte funkcionalitu</li><li>Zamyslete se nad následujícím<ul><li>Proč je modul tak pomalý?</li><li>V procesu inverze je chyba, odhalte ji.</li><li>Jak je řešen progress bar?</li></ul></li></ol></div>
+<section class="doc-section level-2"><h3 id="_úkol-na-zbytek-hodiny-a-do-přístě"><a aria-hidden="true" class="anchor" href="#_úkol-na-zbytek-hodiny-a-do-přístě"></a>Úkol na zbytek hodiny a do přístě</h3><div class="olist arabic"><ol class="arabic"><li>Zrychlete modul</li><li>Kompilace hlásí warningy <span class="keepword">-</span> opravte kód</li><li>Opravte chybu v inverzi</li><li>Upravte zdroje (lokace, svoje údaje)</li></ol></div></section></section>
+<section class="doc-section level-1 lesson"><h2 id="_zdroje-a-příklady"><a aria-hidden="true" class="anchor" href="#_zdroje-a-příklady"></a>Zdroje a příklady</h2><div class="ulist"><ul><li><a href="https://developer.gimp.org/writing-a-plug-in/1/">Tutoriál</a></li><li><a href="https://developer.gimp.org/api/2.0/libgimpwidgets/libgimpwidgets-GimpWidgets.html">GIMP Widget</a></li><li><a href="https://developer.gimp.org/api/2.0/index.html">GIMP API</a></li><li><a href="https://www.gimp.org/docs/python/">GIMP Python Documentation</a></li><li><a href="http://gimpbook.com/scripting/">Beginning GIMP: From Novice to Professional</a></li><li><a href="http://www.jamesh.id.au/software/pygimp/"><span class="keepword">Gimp-Python</span></a></li></ul></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_objektový-přístup"><a aria-hidden="true" class="anchor" href="#_objektový-přístup"></a>Objektový přístup</h2><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-Python" data-lang="Python"><span class="hljs-keyword">class</span> <span class="hljs-title class_">filter_plugin</span>(gimpplugin.plugin):
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">start</span>(<span class="hljs-params">self</span>):
+        gimp.main(self.init, self.quit, self.query, self._run)
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">init</span>(<span class="hljs-params">self</span>):
+        <span class="hljs-keyword">pass</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">quit</span>(<span class="hljs-params">self</span>):
+        <span class="hljs-keyword">pass</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">query</span>(<span class="hljs-params">self</span>):
+        gimp.install_procedure(
+            <span class="hljs-string">"filter_plugin_main"</span>,
+            <span class="hljs-string">"Popis .."</span>,
+            <span class="hljs-string">"Help .."</span>,
+            <span class="hljs-string">"Jiří Chludil"</span>,
+            <span class="hljs-string">"Jiří Chludil"</span>,
+            <span class="hljs-string">"2020"</span>,
+            <span class="hljs-string"><span class="keepword">"&lt;Image&gt;/Filters/My</span> filter"</span>,
+            <span class="hljs-string">"RGB*, GRAY*"</span>,
+            PLUGIN,
+            [  <span class="hljs-comment"># next three parameters are common for all scripts that are inherited from gimpplugin.plugin</span>
+                (PDB_INT32, <span class="hljs-string">"run_mode"</span>, <span class="hljs-string">"Run mode"</span>),
+                (PDB_IMAGE, <span class="hljs-string">"image"</span>, <span class="hljs-string">"Input image"</span>),
+                (PDB_DRAWABLE, <span class="hljs-string">"drawable"</span>, <span class="hljs-string">"Input drawable"</span>),
+            ],
+            []
+        )
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">filter_plugin_main</span>(<span class="hljs-params">self, run_mode, image, drawable</span>):
+        ...
+
+
+<span class="hljs-keyword">if</span> __name__ == <span class="hljs-string">'__main__'</span>:
+    color_filter_plugin().start()</code></pre></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_gui-vlastní-design"><a aria-hidden="true" class="anchor" href="#_gui-vlastní-design"></a>GUI <span class="keepword">-</span> vlastní design</h2><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-Python" data-lang="Python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">create_dialog</span>(<span class="hljs-params">self</span>):
+    self.dialog = gimpui.Dialog(<span class="hljs-string">"filter"</span>, <span class="hljs-string">"filters_dialog"</span>)
+
+    <span class="hljs-comment"># 3x9 <span class="keepword">non-homogenous</span> table</span>
+    self.table = gtk.Table(<span class="hljs-number">9</span>, <span class="hljs-number">3</span>, <span class="hljs-literal">True</span>)
+    self.table.set_row_spacings(<span class="hljs-number">10</span>)
+    self.table.set_col_spacings(<span class="hljs-number">10</span>)
+    self.table.show()
+
+    <span class="hljs-comment"># checkbox</span>
+    self.myCheck = gtk.CheckButton(<span class="hljs-string">"Active"</span>)
+    self.myCheck.show()
+    self.myCheck.connect(<span class="hljs-string">"clicked"</span>,self.checkboxClicked)
+    self.table.attach(self.yCheck, <span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">0</span>, <span class="hljs-number">1</span>)
+
+    <span class="hljs-comment"># adjustment</span>
+    self.myAdj = gtk.Adjustment(<span class="hljs-number">0.0</span>, <span class="keepword">-</span><span class="hljs-number">255.0</span>, <span class="hljs-number">255.0</span>, <span class="hljs-number">1.0</span>, <span class="hljs-number">1.0</span>, <span class="hljs-number">0</span>)
+    self.myAdjScale = gtk.HScale(self.myAdj)
+    self.myAdjScale.set_digits(<span class="hljs-number">0</span>)
+    self.myAdjScale.set_value(<span class="hljs-number">0</span>)
+    self.myAdjScale.connect(<span class="hljs-string">"value_changed"</span>, self.adjScaleChangeValue)
+    self.table.attach(self.myAdjScale, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">1</span>, <span class="hljs-number">2</span>)
+
+   ...
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">checkboxClicked</span>(<span class="hljs-params">self,widget</span>):
+   ...
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">radiusChangeValue</span>(<span class="hljs-params">self,widget</span>):
+   ...</code></pre></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_demonstrace"><a aria-hidden="true" class="anchor" href="#_demonstrace"></a>Demonstrace</h2><section class="doc-section level-2"><h3 id="_zadání"><a aria-hidden="true" class="anchor" href="#_zadání"></a>Zadání</h3><p>Vytvořte modul posunutí kanálů, který provede posun (přičtení parametru) všech obrazových kanálů. Modul bude mít nastavitelné parametr určující posunutí hodnoty všech kanálu a bude fungovat pro režimy RGB* a GRAY*</p>
+<p><a href="../assets/93e3952a5e6fa3-demo1.py">zdroj</a></p></section>
+<section class="doc-section level-2"><h3 id="_řešení"><a aria-hidden="true" class="anchor" href="#_řešení"></a>Řešení</h3></section></section>
+<section class="doc-section level-1 lesson"><h2 id="_samostatná-práce"><a aria-hidden="true" class="anchor" href="#_samostatná-práce"></a>Samostatná práce</h2><section class="doc-section level-2"><h3 id="_zadání-2"><a aria-hidden="true" class="anchor" href="#_zadání-2"></a>Zadání</h3><p>Vytvořte modul posunutí kanálů, který provede posun (přičtení parametru) jednotlivých obrazových kanálů. Modul bude mít nastavitelné parametry určující posunutí hodnoty jednotlivých kanálu a bude fungovat pro režimy RGB* a GRAY*</p></section>
+<section class="doc-section level-2"><h3 id="_řešení-2"><a aria-hidden="true" class="anchor" href="#_řešení-2"></a>Řešení</h3></section></section>
+</div><aside hidden="" id="notes"><label for="notes-text">Vlastní poznámky — ukládají se jen v tomto prohlížeči</label><textarea id="notes-text" rows="6"></textarea><button id="notes-clear" type="button">Smazat moje poznámky k této stránce</button><output aria-live="polite" id="notes-status"></output></aside></main><footer><div class="pager" hidden=""><button aria-label="Předchozí oddíl" id="previous" type="button">←</button><output aria-live="polite" id="counter"></output><button aria-label="Další oddíl" id="next" type="button">→</button><span>← / → · Esc: čtení</span></div><p>Jiří Chludil, Matěj Zeman · podklady Courses · webová kopie GRAFIT</p></footer></body></html>

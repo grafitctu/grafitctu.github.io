@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+
+<html lang="cs"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="noindex" name="robots"/><title>Cvičení 02 · Blender I · základy pluginů a transformace | PGA · GRAFIT</title><link href="../../../materialy/reader.css" rel="stylesheet"/><script defer="" src="../../../materialy/reader.js"></script></head><body data-course="pga" data-page="pga/cviceni/02/index.html"><a class="skip" href="#content">Přeskočit na obsah</a><header class="toolbar"><nav aria-label="Výuková knihovna"><a href="../../../index.html" id="grafit-lecture-return">← Všechny předměty</a><a data-subject="pga" href="../../index.html" id="grafit-course-link">PGA</a><a href="../index.html">Cvičení</a></nav><div class="controls"><button aria-pressed="false" id="mode" type="button">Prezentace</button><button aria-expanded="false" id="notes-toggle" type="button">Poznámky</button><button aria-label="Změnit světlý a tmavý vzhled" id="theme" type="button">Vzhled</button><button id="print" type="button">Tisk / PDF</button></div></header><main id="content"><section class="intro"><p class="eyebrow">PGA · školní podklady</p><h1>Cvičení 02 · Blender I · základy pluginů a transformace</h1><p class="byline">Jiří Chludil · převzato 2. 1. 2027</p><p class="provenance">Převzaté zadání Courses; verze nástrojů a příklady zůstávají podle původního podkladu (včetně starších verzí Blenderu a GIMPu). <a href="https://courses.fit.cvut.cz/BI-PGA/tutorials/02/index.html">Původní stránka Courses ↗</a></p><p><a download="" href="../offline.zip">Podklady ke cvičením offline ↓</a></p></section><div class="content">
+<nav class="toc" id="toc" role="doc-toc"><h2 id="toc-title">Obsah</h2><ol class="toc-list level-1"><li><a href="#_cíl-cvičení">Cíl cvičení</a></li><li><a href="#_osnova">Osnova</a></li><li><a href="#_vývojové-prostředí">Vývojové prostředí</a></li><li><a href="#_zdroje-a-příklady">Zdroje a příklady</a><ol class="toc-list level-4"><li><a href="#_implementace">Implementace</a></li><li><a href="#_řešení">Řešení</a></li></ol></li><li><a href="#_samostatná-úloha-3d-transformace">Samostatná úloha <span class="keepword">-</span> 3D Transformace</a><ol class="toc-list level-2"><li><a href="#_zadání">Zadání</a></li><li><a href="#_řešení-2">Řešení</a></li></ol></li></ol></nav><section class="doc-section level-1 lesson"><h2 id="_cíl-cvičení"><a aria-hidden="true" class="anchor" href="#_cíl-cvičení"></a>Cíl cvičení</h2><p>Cílem cvičení je seznámit se s vývojovým prostředím pro aplikace Blender s využitím jazyka Python v rámci jednoduchého pluginu se základním GUI.</p></section>
+<section class="doc-section level-1 lesson"><h2 id="_osnova"><a aria-hidden="true" class="anchor" href="#_osnova"></a>Osnova</h2><div class="ulist"><ul><li>Prezentace zadání semestrálních prácí (sekce BLENDER)</li><li>Instalace vývojového prostředí a nástrojů</li><li>Zdroje a příklady</li><li>Samostatná úloha <span class="keepword">-</span> modul 3D Transformace</li></ul></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_vývojové-prostředí"><a aria-hidden="true" class="anchor" href="#_vývojové-prostředí"></a>Vývojové prostředí</h2><p>OS Linux a OS Windows</p>
+<div class="ulist"><ul><li>v principu je potřeba jen textový editor</li><li>není potřeba kompilovat</li><li>integrovaná konzole</li></ul></div>
+<div class="image-block"><img alt="python blender04" src="../assets/2fb6fd9bd27088-python-blender04.jpg"/></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_zdroje-a-příklady"><a aria-hidden="true" class="anchor" href="#_zdroje-a-příklady"></a>Zdroje a příklady</h2><p><a href="https://docs.blender.org/api/blender_python_api_2_65_5/info_tutorial_addon.html">Blender 2.65.5 <span class="keepword">-</span> API documentation</a></p>
+<p><a href="https://www.blendernation.com/2016/10/18/blender-addon-programming-tutorial/">Blender Addons with Plugin</a></p>
+<p><a href="https://en.wikibooks.org/wiki/Blender_3D:_Noob_to_Pro/Advanced_Tutorials/Python_Scripting/Separately_Installable_Addon">Blender 3D: Noob to <span class="keepword">Pro/Advanced</span> <span class="keepword">Tutorials/Blender</span> <span class="keepword">Scripting/A</span> Separately Installable Addon</a></p>
+<p><a href="https://docs.blender.org/api/current/">Blender 3D: Aktuální verze API</a>
+=== Zadání</p>
+<p>Vytvořte modul, který vytvoří model domečku, parametry bude šířka, výška, hloubka a výška střechy</p>
+<div class="image-block"><img alt="gui3" src="../assets/e809c206de0466-gui3.png"/></div>
+<div class="image-block"><img alt="house" src="../assets/cc0605beec772d-house.png"/></div>
+<section class="doc-section level-4"><h5 id="_implementace"><a aria-hidden="true" class="anchor" href="#_implementace"></a>Implementace</h5><p>Následují zajímavé části kódu</p>
+<div class="ulist"><ul><li>Vlastnosti modulu **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">bl_info = {
+    <span class="hljs-string">"name"</span>: <span class="hljs-string">"House"</span>,
+    <span class="hljs-string">"description"</span>: <span class="hljs-string">"Klasický domecek."</span>,
+    <span class="hljs-string">"author"</span>: <span class="hljs-string">"Jirí Chludil"</span>,
+    <span class="hljs-string">"version"</span>: (<span class="hljs-number">1</span>, <span class="hljs-number">0</span>, <span class="hljs-number">0</span>),
+    <span class="hljs-string">"blender"</span>: (<span class="hljs-number">2</span>, <span class="hljs-number">77</span>, <span class="hljs-number">0</span>),
+    <span class="hljs-string">"location"</span>: <span class="hljs-string">"View3D &gt; Add &gt; Mesh &gt; House"</span>,
+    <span class="hljs-string">"warning"</span>: <span class="hljs-string">""</span>,
+    <span class="hljs-string">"wiki_url"</span>: <span class="hljs-string"><span class="keepword">"http://edux.fit.cvut.cz/courses/BI-PGA"</span></span>,
+    <span class="hljs-string">"category"</span>: <span class="hljs-string">"Add Mesh"</span>
+}</code></pre></div>
+<div class="ulist"><ul><li>GUI **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">  roof : bpy.props.FloatProperty(
+        name = <span class="hljs-string">'Roof'</span>,
+        description = <span class="hljs-string">'House roof height'</span>,
+        default = <span class="hljs-number">1</span>, <span class="hljs-built_in">min</span> = <span class="hljs-number">0.0</span>, <span class="hljs-built_in">max</span>=<span class="hljs-number">2.0</span>, step=<span class="hljs-number">0.1</span>
+    )
+
+    size : bpy.props.FloatVectorProperty(
+        name = <span class="hljs-string">'Size'</span>,
+        description = <span class="hljs-string">'Size'</span>,
+        subtype = <span class="hljs-string">'XYZ'</span>,
+        default=(<span class="hljs-number">1.0</span>, <span class="hljs-number">1.0</span>, <span class="hljs-number">1.0</span>),
+    )</code></pre></div>
+<div class="ulist"><ul><li>Definice meshe **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">add_house</span>(<span class="hljs-params">size = (<span class="hljs-params"><span class="hljs-number">1.</span> ,<span class="hljs-number">1.</span> ,<span class="hljs-number">1.</span></span>), roof = <span class="hljs-number">1</span></span>):
+    verts = []
+    edges = []
+    faces = []
+    size_x = size[<span class="hljs-number">0</span>] <span class="keepword">/</span> <span class="hljs-number">2.0</span>
+    size_y = size[<span class="hljs-number">1</span>] <span class="keepword">/</span> <span class="hljs-number">2.0</span>
+    size_z = size[<span class="hljs-number">2</span>] <span class="keepword">/</span> <span class="hljs-number">2.0</span>
+    <span class="keepword">verts.append((-size_x,</span> <span class="keepword">-size_y,</span> <span class="keepword">-size_z))</span>
+    verts.append(( size_x, <span class="keepword">-size_y,</span> <span class="keepword">-size_z))</span>
+    verts.append(( size_x, size_y, <span class="keepword">-size_z))</span>
+    <span class="keepword">verts.append((-size_x,</span> size_y, <span class="keepword">-size_z))</span>
+    <span class="keepword">verts.append((-size_x,</span> <span class="keepword">-size_y,</span> size_z))
+    verts.append(( size_x, <span class="keepword">-size_y,</span> size_z))
+    verts.append(( size_x, size_y, size_z))
+    <span class="keepword">verts.append((-size_x,</span> size_y, size_z))
+    <span class="keepword">verts.append((-size_x,</span> <span class="hljs-number">0</span>, size_z+roof))
+    verts.append(( size_x, <span class="hljs-number">0</span>, size_z+roof))
+    faces.append([<span class="hljs-number">0</span>,<span class="hljs-number">1</span>,<span class="hljs-number">2</span>,<span class="hljs-number">3</span>])
+    faces.append([<span class="hljs-number">0</span>,<span class="hljs-number">1</span>,<span class="hljs-number">5</span>,<span class="hljs-number">4</span>])
+    faces.append([<span class="hljs-number">1</span>,<span class="hljs-number">2</span>,<span class="hljs-number">6</span>,<span class="hljs-number">5</span>])
+    faces.append([<span class="hljs-number">2</span>,<span class="hljs-number">3</span>,<span class="hljs-number">7</span>,<span class="hljs-number">6</span>])
+    faces.append([<span class="hljs-number">3</span>,<span class="hljs-number">0</span>,<span class="hljs-number">4</span>,<span class="hljs-number">7</span>])
+    faces.append([<span class="hljs-number">4</span>,<span class="hljs-number">5</span>,<span class="hljs-number">9</span>,<span class="hljs-number">8</span>])
+    faces.append([<span class="hljs-number">6</span>,<span class="hljs-number">7</span>,<span class="hljs-number">8</span>,<span class="hljs-number">9</span>])
+    faces.append([<span class="hljs-number">5</span>,<span class="hljs-number">6</span>,<span class="hljs-number">9</span>])
+    faces.append([<span class="hljs-number">4</span>,<span class="hljs-number">7</span>,<span class="hljs-number">8</span>])
+    <span class="hljs-keyword">return</span> verts, edges, faces</code></pre></div>
+<div class="ulist"><ul><li>Registrace **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">register</span>():
+    bpy.utils.register_module(__name__)
+    bpy.types.INFO_MT_mesh_add.append(menu_func)</code></pre></div>
+<div class="ulist"><ul><li>Vytvoření meshe **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">create_mesh_object</span>(<span class="hljs-params">context, verts, edges, faces, name</span>):
+    <span class="hljs-comment"># Vytvorení nové a prázdné mesh</span>
+    mesh = bpy.data.meshes.new(name)
+    <span class="hljs-comment"># konfigurace meshe prostrednictvím <span class="keepword">verts/edges/faces.</span></span>
+    mesh.from_pydata(verts, edges, faces)
+    <span class="hljs-comment"># Aktualizace mesh.</span>
+    mesh.update()
+
+    <span class="hljs-keyword">from</span> bpy_extras <span class="hljs-keyword">import</span> object_utils
+    <span class="hljs-keyword">return</span> object_utils.object_data_add(context, mesh, operator=<span class="hljs-literal">None</span>)</code></pre></div>
+<div class="ulist"><ul><li>Provedení modulu **</li></ul></div>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">register</span>():
+ <span class="hljs-keyword">def</span> <span class="hljs-title function_">execute</span>(<span class="hljs-params">self, context</span>):
+        <span class="hljs-comment"># vytvorení geometrie</span>
+        verts, edges, faces = add_house(self.size,self.roof)
+        <span class="hljs-comment"># vytvorení objektu (meshe)</span>
+        obj = create_mesh_object(context, verts, edges, faces, <span class="hljs-string">"House"</span>)
+
+        <span class="hljs-keyword">return</span> {<span class="hljs-string">'FINISHED'</span>}</code></pre></div></section>
+<section class="doc-section level-2"><h3 id="_řešení"><a aria-hidden="true" class="anchor" href="#_řešení"></a>Řešení</h3></section></section>
+<section class="doc-section level-1 lesson"><h2 id="_samostatná-úloha-3d-transformace"><a aria-hidden="true" class="anchor" href="#_samostatná-úloha-3d-transformace"></a>Samostatná úloha <span class="keepword">-</span> 3D Transformace</h2><section class="doc-section level-2"><h3 id="_zadání"><a aria-hidden="true" class="anchor" href="#_zadání"></a>Zadání</h3><p><a href="../assets/bd39757052e310-house_v2.93.5.zip">v2.93.5</a></p>
+<p>Naprogramujte plugin do Blenderu, který do kubické mřížky zkopíruje vybraný objekt. Parametry jsou počet opakování v jednotlivých mřížkách a posunutí v jednotlivých osách</p></section>
+<section class="doc-section level-2"><h3 id="_řešení-2"><a aria-hidden="true" class="anchor" href="#_řešení-2"></a>Řešení</h3></section></section>
+</div><aside hidden="" id="notes"><label for="notes-text">Vlastní poznámky — ukládají se jen v tomto prohlížeči</label><textarea id="notes-text" rows="6"></textarea><button id="notes-clear" type="button">Smazat moje poznámky k této stránce</button><output aria-live="polite" id="notes-status"></output></aside></main><footer><div class="pager" hidden=""><button aria-label="Předchozí oddíl" id="previous" type="button">←</button><output aria-live="polite" id="counter"></output><button aria-label="Další oddíl" id="next" type="button">→</button><span>← / → · Esc: čtení</span></div><p>Jiří Chludil · podklady Courses · webová kopie GRAFIT</p></footer></body></html>
