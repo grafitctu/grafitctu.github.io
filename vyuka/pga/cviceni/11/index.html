@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+
+<html lang="cs"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="noindex" name="robots"/><title>Cvičení 11 · GIMP Python II · GUI a náhledy | PGA · GRAFIT</title><link href="../../../materialy/reader.css" rel="stylesheet"/><script defer="" src="../../../materialy/reader.js"></script></head><body data-course="pga" data-page="pga/cviceni/11/index.html"><a class="skip" href="#content">Přeskočit na obsah</a><header class="toolbar"><nav aria-label="Výuková knihovna"><a href="../../../index.html" id="grafit-lecture-return">← Všechny předměty</a><a data-subject="pga" href="../../index.html" id="grafit-course-link">PGA</a><a href="../index.html">Cvičení</a></nav><div class="controls"><button aria-pressed="false" id="mode" type="button">Prezentace</button><button aria-expanded="false" id="notes-toggle" type="button">Poznámky</button><button aria-label="Změnit světlý a tmavý vzhled" id="theme" type="button">Vzhled</button><button id="print" type="button">Tisk / PDF</button></div></header><main id="content"><section class="intro"><p class="eyebrow">PGA · školní podklady</p><h1>Cvičení 11 · GIMP Python II · GUI a náhledy</h1><p class="byline">Jiří Chludil, Matěj Zeman · převzato 2. 1. 2027</p><p class="provenance">Převzaté zadání Courses; verze nástrojů a příklady zůstávají podle původního podkladu (včetně starších verzí Blenderu a GIMPu). <a href="https://courses.fit.cvut.cz/BI-PGA/tutorials/11/index.html">Původní stránka Courses ↗</a></p><p><a download="" href="../offline.zip">Podklady ke cvičením offline ↓</a></p></section><div class="content">
+<nav class="toc" id="toc" role="doc-toc"><h2 id="toc-title">Obsah</h2><ol class="toc-list level-1"><li><a href="#_cíl-cvičení">Cíl cvičení</a></li><li><a href="#_osnova">Osnova</a></li><li><a href="#_samostatná-práce">Samostatná práce</a><ol class="toc-list level-2"><li><a href="#_zadání">Zadání</a></li><li><a href="#_řešení">Řešení</a></li></ol></li><li><a href="#_demonstrace-zásuvného-modulu-hue-map-jonathan-matějka">Demonstrace zásuvného modulu Hue Map (Jonathan Matějka)</a><ol class="toc-list level-3"><li><a href="#_gimpplugin-plugin">gimpplugin.plugin</a></li><li><a href="#_gui">GUI</a></li><li><a href="#_shelf">Shelf</a></li><li><a href="#_módy-běhu">Módy běhu</a></li><li><a href="#_náhled">Náhled</a></li><li><a href="#_blokové-operace">Blokové operace</a></li><li><a href="#_indikátor-průběhu">Indikátor průběhu</a></li><li><a href="#_převod-formátu-pixelů">Převod formátu pixelů</a></li></ol></li></ol></nav><section class="doc-section level-1 lesson"><h2 id="_cíl-cvičení"><a aria-hidden="true" class="anchor" href="#_cíl-cvičení"></a>Cíl cvičení</h2><p><strong>Cílem cvičení je demonstrovat tvorbu zásuvného modulu do aplikace GIMP s využitím jazyka Python </strong></p></section>
+<section class="doc-section level-1 lesson"><h2 id="_osnova"><a aria-hidden="true" class="anchor" href="#_osnova"></a>Osnova</h2><div class="ulist"><ul><li>Ukázkové příklad (objektové řešení)</li><li>Demonstrace zásuvného modulu Hue Map (Jonathan Matějka)</li></ul></div></section>
+<section class="doc-section level-1 lesson"><h2 id="_samostatná-práce"><a aria-hidden="true" class="anchor" href="#_samostatná-práce"></a>Samostatná práce</h2><section class="doc-section level-2"><h3 id="_zadání"><a aria-hidden="true" class="anchor" href="#_zadání"></a>Zadání</h3><p>Vytvořte modul pixelizace, který z definovaného okolí (UI) pixelu vypočítá novou hodnotu a tu mu nastaví. Modul bude fungovat pro režimy RGB* a GRAY*</p>
+<p><a href="../assets/724caa9605429a-demo3.py">zdroj</a></p></section>
+<section class="doc-section level-2"><h3 id="_řešení"><a aria-hidden="true" class="anchor" href="#_řešení"></a>Řešení</h3></section></section>
+<section class="doc-section level-1 lesson"><h2 id="_demonstrace-zásuvného-modulu-hue-map-jonathan-matějka"><a aria-hidden="true" class="anchor" href="#_demonstrace-zásuvného-modulu-hue-map-jonathan-matějka"></a>Demonstrace zásuvného modulu Hue Map (Jonathan Matějka)</h2><p>Hue map je plugin do GIMP2, který umožňuje přemapovat odstín podle přechodu.</p>
+<div class="image-block"><img alt="hue" src="../assets/f55a79a24e797e-hue.jpg" width="600"/></div>
+<section class="doc-section level-3"><h4 id="_gimpplugin-plugin"><a aria-hidden="true" class="anchor" href="#_gimpplugin-plugin"></a>gimpplugin.plugin</h4><p>Python pluginy mohou být dvojího druhu. Jednodušší, využívající funkci register, a pokročilé, využívající třídy gimpplugin.plugin. Ta umožňuje vyšší kontrolu nad během pluginu, díky které můžeme vytvářet vlastní GUI, něco si připravit před prvním během, nebo uklidit při odpojení pluginu.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">class</span> <span class="hljs-title class_">muj_plugin</span>(gimpplugin.plugin):
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">start</span>(<span class="hljs-params">self</span>):
+        gimp.main(self.init, self.quit, self.query, self._run)
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">init</span>(<span class="hljs-params">self</span>):
+        <span class="hljs-keyword">pass</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">quit</span>(<span class="hljs-params">self</span>):
+        <span class="hljs-keyword">pass</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">query</span>(<span class="hljs-params">self</span>):
+        gimp.install_procedure(
+            <span class="hljs-string">"vstupni_bod"</span>,
+            <span class="hljs-comment">#...zbytek registrační struktury...</span>
+        )
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">vstupni_bod</span>(<span class="hljs-params">self, run_mode, image, drawable</span>):
+        <span class="hljs-comment">#kod programu</span>
+
+<span class="hljs-keyword">if</span> __name__ == <span class="hljs-string">'__main__'</span>:
+    muj_plugin().start()</code></pre></div>
+<p>Ve vstupním bodu pak vytváříme a obsluhujeme GUI.</p></section>
+<section class="doc-section level-3"><h4 id="_gui"><a aria-hidden="true" class="anchor" href="#_gui"></a>GUI</h4><section class="doc-section level-4"><h5 id="_vytvoření-základního-okénka"><a aria-hidden="true" class="anchor" href="#_vytvoření-základního-okénka"></a>Vytvoření základního okénka</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">self.dialog = gimpui.Dialog(<span class="hljs-string">"Hue map"</span>, <span class="hljs-string">"hue_map_dialog"</span>)
+<span class="hljs-comment">#zde vytvoříme prvky a napojíme na dialog</span>
+<span class="hljs-comment">#metoda run zablokuje běh programu do zavření okna</span>
+self.dialog.run()</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_vytvoření-widgetu"><a aria-hidden="true" class="anchor" href="#_vytvoření-widgetu"></a>Vytvoření widgetu</h5><p>Například checkbox, analogicky vytvoříme i ostatní widgety.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">self.checkbox = gtk.CheckButton(<span class="hljs-string">"Popisek checkboxu"</span>)
+<span class="hljs-comment">#můžeme nastavit zaškrtnutí:</span>
+self.checkbox.set_active(<span class="hljs-literal">True</span>)
+self.checkbox.show()</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_vytvoření-rozvržení"><a aria-hidden="true" class="anchor" href="#_vytvoření-rozvržení"></a>Vytvoření rozvržení</h5><p>V pluginu používám tabulku, která je vnořena do horizontálního a následně vertikálního boxu.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#3x2 <span class="keepword">non-homogenous</span> table</span>
+self.table = gtk.Table(<span class="hljs-number">3</span>, <span class="hljs-number">2</span>, <span class="hljs-literal">False</span>)
+self.table.set_row_spacings(<span class="hljs-number">8</span>)
+self.table.set_col_spacings(<span class="hljs-number">8</span>)
+self.table.show()
+
+<span class="hljs-comment">#dialog inner frames</span>
+<span class="hljs-comment">#there is a table inside a hbox inside a vbox</span>
+self.dialog.vbox.hbox1 = gtk.HBox(<span class="hljs-literal">False</span>, <span class="hljs-number">7</span>)
+self.dialog.vbox.hbox1.show()
+self.dialog.vbox.pack_start(self.dialog.vbox.hbox1, <span class="hljs-literal">True</span>, <span class="hljs-literal">True</span>, <span class="hljs-number">7</span>)
+self.dialog.vbox.hbox1.pack_start(self.table, <span class="hljs-literal">True</span>, <span class="hljs-literal">True</span>, <span class="hljs-number">7</span>)</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_napojení-widetu"><a aria-hidden="true" class="anchor" href="#_napojení-widetu"></a>Napojení widetu</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#napoj checkbox do tabulky, do 1. a 2. sloupce a do druhého řádku</span>
+<span class="hljs-comment">#do parametrů funkce se zapisuje, k jakým svislým a vodorovným vodítkům se má prvek přichytit</span>
+<span class="hljs-comment">#tzn. přichytíme zleva k nultému, zprava k druhému, shora k prvnímu a zdola k druhému</span>
+self.table.attach(self.checkbox, <span class="hljs-number">0</span>, <span class="hljs-number">2</span>, <span class="hljs-number">1</span>, <span class="hljs-number">2</span>)</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_tlačítka-a-události"><a aria-hidden="true" class="anchor" href="#_tlačítka-a-události"></a>Tlačítka a události</h5><p>Tlačítka v patičce dialogu, registrace eventů (onclick).</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">    <span class="hljs-comment">#buttons at the bottom</span>
+    <span class="hljs-comment">#Preview, Ok and Cancel</span>
+    self.preview_button = gtk.Button(<span class="hljs-string">"_Preview"</span>)
+    self.preview_button.show()
+    self.preview_button.connect(<span class="hljs-string">"clicked"</span>, self.preview_clicked)
+    <span class="hljs-keyword">if</span> gtk.alternative_dialog_button_order():
+        self.dialog.action_area.add(self.preview_button)
+        self.ok_button = self.dialog.add_button(gtk.STOCK_OK, gtk.RESPONSE_OK)
+        self.cancel_button = self.dialog.add_button(gtk.STOCK_CANCEL, gtk.RESPONSE_CANCEL)
+    <span class="hljs-keyword">else</span>:
+        self.cancel_button = self.dialog.add_button(gtk.STOCK_CANCEL, gtk.RESPONSE_CANCEL)
+        self.ok_button = self.dialog.add_button(gtk.STOCK_OK, gtk.RESPONSE_OK)
+        self.dialog.action_area.add(self.preview_button)
+    self.ok_button.connect(<span class="hljs-string">"clicked"</span>, self.ok_clicked)
+    self.cancel_button.connect(<span class="hljs-string">"clicked"</span>, self.cancel_clicked)
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">preview_clicked</span>(<span class="hljs-params">self, widget</span>):
+    <span class="hljs-comment">#kliklo se na Preview</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">ok_clicked</span>(<span class="hljs-params">self, widget</span>):
+    <span class="hljs-comment">#kliklo se na Ok</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">cancel_clicked</span>(<span class="hljs-params">self, widget</span>):
+    <span class="hljs-comment">#kliklo se na Cancel</span></code></pre></div>
+<section class="admonition-block important" role="doc-notice"><h6 class="block-title label-only"><span class="title-label">Důležité: </span></h6><p>Pozor! Při zavření dialogu křížkem nebo stisknutím klávesy ESC se nezavolá metoda cancel_clicked! Pokud potřebujeme něco uklidit, musíme to udělat za voláním metody <em>self.dialog.run()</em>!</p></section></section></section>
+<section class="doc-section level-3"><h4 id="_shelf"><a aria-hidden="true" class="anchor" href="#_shelf"></a>Shelf</h4><p>Pro ukládání uživatelského nastavení používám knihovnu gimpshelf. Ta zpřístupňuje globální asociativní pole.</p>
+<section class="doc-section level-4"><h5 id="_vytvoření-a-zápis-do-úložiště"><a aria-hidden="true" class="anchor" href="#_vytvoření-a-zápis-do-úložiště"></a>Vytvoření a zápis do úložiště</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">self.shelfkey = <span class="hljs-string">"klic_meho_pluginu"</span>
+
+<span class="hljs-comment">#create settings storage</span>
+<span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> shelf.has_key(self.shelfkey):
+    <span class="hljs-comment">#pokud úložiště nezná náš klíč, můžeme napříkad zapsat nějaké výchozí hodnoty</span>
+    shelf[self.shelfkey] = {
+        <span class="hljs-string">"klic1"</span>:    hodnota1,
+        <span class="hljs-string">"klic2"</span>:    hodnota2
+    }</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_čtení-z-úložiště"><a aria-hidden="true" class="anchor" href="#_čtení-z-úložiště"></a>Čtení z úložiště</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">lokalni_promenna = shelf[self.shelfkey][<span class="hljs-string">"klic1"</span>]</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_vyčtení-stavu-gui-widgetů"><a aria-hidden="true" class="anchor" href="#_vyčtení-stavu-gui-widgetů"></a>Vyčtení stavu GUI widgetů</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">zaskrtnuto = self.checkbox.get_active()
+vybrany_prechod = self.gradient_button.get_gradient()</code></pre></div></section></section>
+<section class="doc-section level-3"><h4 id="_módy-běhu"><a aria-hidden="true" class="anchor" href="#_módy-běhu"></a>Módy běhu</h4><p>Mód běhu dostaneme jako vstupní parametr.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">vstupni_bod</span>(<span class="hljs-params">self, run_mode, ...
+    <span class="hljs-keyword">if</span> run_mode == RUN_INTERACTIVE:
+        ...</span></code></pre></div></section>
+<section class="doc-section level-3"><h4 id="_náhled"><a aria-hidden="true" class="anchor" href="#_náhled"></a>Náhled</h4><p>Pro aktualizování náhledu vytvoříme v GUI tlačítko, které po kliknutí spustí metody pro vytvoření náhledové vrstvy.</p>
+<section class="doc-section level-4"><h5 id="_vytvoření-vrstvy"><a aria-hidden="true" class="anchor" href="#_vytvoření-vrstvy"></a>Vytvoření vrstvy</h5><p>Vytvoření vrstvy podle daného výběru.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">(bx1, by1, bx2, by2) = self.drawable.mask_bounds
+bw = bx2 <span class="keepword">-</span> bx1
+bh = by2 <span class="keepword">-</span> by1
+<span class="hljs-comment">#input layer offset</span>
+(ox, oy) = self.drawable.offsets
+
+self.layer = gimp.Layer(self.image, <span class="hljs-string">"Název vrstvy"</span>, bw, bh, RGBA_IMAGE, <span class="hljs-number">100</span>, NORMAL_MODE)
+<span class="hljs-comment">#set correct position</span>
+self.layer.set_offsets(bx1 + ox, by1 + oy)
+<span class="hljs-comment">#add layer into image</span>
+self.image.add_layer(self.layer, <span class="hljs-number">0</span>)
+
+<span class="hljs-comment">#...provedeme změny na vrstvě...</span>
+
+<span class="hljs-comment">#refresh</span>
+self.layer.update(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, bw, bh)
+<span class="hljs-comment">#refresh</span>
+gimp.displays_flush()</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_odstranění-vrstvy"><a aria-hidden="true" class="anchor" href="#_odstranění-vrstvy"></a>Odstranění vrstvy</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">self.image.remove_layer(self.layer)
+gimp.delete(self.layer)</code></pre></div></section></section>
+<section class="doc-section level-3"><h4 id="_blokové-operace"><a aria-hidden="true" class="anchor" href="#_blokové-operace"></a>Blokové operace</h4><section class="doc-section level-4"><h5 id="_získání-obrazových-dat"><a aria-hidden="true" class="anchor" href="#_získání-obrazových-dat"></a>Získání obrazových dat</h5><p>Získáme řetězec pixelů, co znak to složka <span class="keepword">-</span> „RGBARGBARGBA…​“ nebo „RGBRGBRGBRGB…​“ v závislosti na přítomnosti alfa kanálu. Můžeme přistupovat na jednotlivé znaky, nebo si je můžeme pro pohodlnost <a href="#prevod_formatu_pixelu">převést do jiného formátu</a>.</p>
+<div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">src_rgn = self.drawable.get_pixel_rgn(bx1, by1, bw, bh, <span class="hljs-literal">False</span>, <span class="hljs-literal">False</span>)
+<span class="hljs-comment">#all the input pixels in one huge array</span>
+<span class="hljs-comment">#src_rgn[...] returns a packed byte array as a string</span>
+retezec_pixelu = src_rgn[bx1:bx2, by1:by2]</code></pre></div>
+<p>Pixely procházíme <a href="#cteni_jednotlivych_pixelu">klasicky dvojitým forem.</a></p></section>
+<section class="doc-section level-4"><h5 id="_zápis-obrazových-dat"><a aria-hidden="true" class="anchor" href="#_zápis-obrazových-dat"></a>Zápis obrazových dat</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">dest_rgn = self.layer.get_pixel_rgn(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, bw, bh, <span class="hljs-literal">True</span>, <span class="hljs-literal">True</span>)
+dest_rgn[<span class="hljs-number">0</span>:bw, <span class="hljs-number">0</span>:bh] = retezec_pixelu
+<span class="hljs-comment">#apply changes</span>
+self.layer.flush()
+<span class="hljs-comment">#apply selection mask</span>
+self.layer.merge_shadow(<span class="hljs-literal">True</span>)</code></pre></div></section></section>
+<section class="doc-section level-3"><h4 id="_indikátor-průběhu"><a aria-hidden="true" class="anchor" href="#_indikátor-průběhu"></a>Indikátor průběhu</h4><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#start a progress bar</span>
+gimp.progress_init(<span class="hljs-string">"Můj dlouho trvající proces"</span>)
+<span class="hljs-comment">#update the progress bar</span>
+gimp.progress_update(<span class="hljs-number">0</span>)
+...
+gimp.progress_update(<span class="hljs-number">0.2</span>)
+...
+gimp.progress_update(<span class="hljs-number">0.9</span>)
+...
+gimp.progress_update(<span class="hljs-number">1</span>)</code></pre></div></section>
+<section class="doc-section level-3"><h4 id="_převod-formátu-pixelů"><a aria-hidden="true" class="anchor" href="#_převod-formátu-pixelů"></a>Převod formátu pixelů</h4><p>Metoda drawable.get_pixel_rgn() vrací řetězec znaků, což je značně nepraktická struktura.</p>
+<section class="doc-section level-4"><h5 id="_řetězec-na-pole-bajtů"><a aria-hidden="true" class="anchor" href="#_řetězec-na-pole-bajtů"></a>Řetězec na pole bajtů</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#we unpack this string using python array</span>
+src_pixels = array.array(<span class="hljs-string">"B"</span>, src_rgn[bx1:bx2, by1:by2])</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_pole-bajtů-na-řetězec"><a aria-hidden="true" class="anchor" href="#_pole-bajtů-na-řetězec"></a>Pole bajtů na řetězec</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python">dest_rgn[<span class="hljs-number">0</span>:bw, <span class="hljs-number">0</span>:bh] = dest_pixels.tostring()</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_čtení-jednotlivých-pixelů"><a aria-hidden="true" class="anchor" href="#_čtení-jednotlivých-pixelů"></a>Čtení jednotlivých pixelů</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#input can be RGB or RGBA</span>
+bpp = self.drawable.bpp
+<span class="hljs-keyword">for</span> y <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">0</span>, bh):
+    <span class="hljs-keyword">for</span> x <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">0</span>, bw):
+        pos = (x + bw*y)*bpp
+        <span class="hljs-comment">#read a pixel as a 3 or 4 byte array</span>
+        c_array = src_pixels[pos:(pos+bpp)]</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_zápis-jednotlivých-pixelů"><a aria-hidden="true" class="anchor" href="#_zápis-jednotlivých-pixelů"></a>Zápis jednotlivých pixelů</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#write a pixel into the output array</span>
+dest_pixels[dest_pos:(dest_pos+dest_bpp)] = c_array</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_pole-bajtů-na-rgb-objekt"><a aria-hidden="true" class="anchor" href="#_pole-bajtů-na-rgb-objekt"></a>Pole bajtů na RGB objekt</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#create a RGB struct, if there is no alpha, set it to 100%</span>
+c_rgb = gimpcolor.RGB(c_array[<span class="hljs-number">0</span>], c_array[<span class="hljs-number">1</span>], c_array[<span class="hljs-number">2</span>], c_array[<span class="hljs-number">3</span>] <span class="hljs-keyword">if</span> bpp == <span class="hljs-number">4</span> <span class="hljs-keyword">else</span> <span class="hljs-number">255</span>)</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_rgb-objekt-na-pole-bajtů"><a aria-hidden="true" class="anchor" href="#_rgb-objekt-na-pole-bajtů"></a>RGB objekt na pole bajtů</h5><div class="listing-block"><pre class="highlightjs-ext highlight"><code class="language-python" data-lang="python"><span class="hljs-comment">#RGB <span class="keepword">-&gt;</span> byte array</span>
+c_array[<span class="hljs-number">0</span>:dest_bpp] = array.array(<span class="hljs-string">"B"</span>, c_rgb[<span class="hljs-number">0</span>:dest_bpp])</code></pre></div></section>
+<section class="doc-section level-4"><h5 id="_řešení-2"><a aria-hidden="true" class="anchor" href="#_řešení-2"></a>Řešení</h5><p><a href="../assets/78836b9a1602ce-hue-map-plugin.zip"><span class="keepword">hue-map-plugin.zip</span></a></p></section></section></section>
+</div><aside hidden="" id="notes"><label for="notes-text">Vlastní poznámky — ukládají se jen v tomto prohlížeči</label><textarea id="notes-text" rows="6"></textarea><button id="notes-clear" type="button">Smazat moje poznámky k této stránce</button><output aria-live="polite" id="notes-status"></output></aside></main><footer><div class="pager" hidden=""><button aria-label="Předchozí oddíl" id="previous" type="button">←</button><output aria-live="polite" id="counter"></output><button aria-label="Další oddíl" id="next" type="button">→</button><span>← / → · Esc: čtení</span></div><p>Jiří Chludil, Matěj Zeman · podklady Courses · webová kopie GRAFIT</p></footer></body></html>

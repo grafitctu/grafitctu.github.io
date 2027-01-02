@@ -6,5 +6,6 @@ module.exports=function links(item,lang,prefix,escape){
   `<a class="primary" href="${escape(prefix+item.primary)}">${label[0]} ↗</a>`,
   `<a href="${escape(prefix+item.pdf)}" download>${label[1]} ↓</a>`,
   `<a href="${escape(prefix+item.pdf)}" target="_blank" rel="noopener">${label[2]} ↗</a>`
+ ,...(item.alternative?[`<a href="${escape(prefix+item.alternative)}">${lang==='cs'?'Starší verze':'Earlier version'} ↗</a>`]:[]),...(item.resources||[]).map(r=>`<a href="${escape(prefix+r.href)}">${escape(r.title[lang])} ↗</a>`)
  ];
 };
