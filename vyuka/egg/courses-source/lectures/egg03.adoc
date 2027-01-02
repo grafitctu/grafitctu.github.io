@@ -1,0 +1,650 @@
+# ANI-EGG #3 — Architektura herního enginu Unity3D
+
+## Slide 2 — Obsah přednášky
+
+- **Čtyři kapitoly jako jeden příběh:** Osnova není náhodný seznam témat; kapitoly na sebe navazují. Nejprve je potřeba vědět, z jakých vrstev Unity sestává, pak jak se do nich dostane C# kód, potom jak se data mezi vrstvami ukládají a nakonec jak se výsledek vykreslí.
+- **Kapitola 1 — Vrstvy a runtime:** Vysvětluje, že Unity je nativní engine s C# fasádou; bez tohoto modelu nedávají smysl pojmy jako managed wrapper, nativní objekt nebo přechod managed → native.
+- **Kapitola 2 — GameObject–Component model:** Ukazuje, že GameObject je pouze kontejner a chování dodávají komponenty; tento model je základem toho, proč jsou v Unity vedle sebe nativní komponenty (`Transform`, `Rigidbody`) a managed komponenty (`MonoBehaviour`).
+- **Kapitola 3 — Player loop:** Vysvětluje pořadí, ve kterém Unity volá `Awake`, `Start`, `FixedUpdate`, `Update`, `LateUpdate` a další callbacky; bez znalosti této smyčky nelze spolehlivě ladit časování ani fyziku.
+- **Kapitola 4 — Cesta C# kódu:** Popisuje, jak Roslyn přeloží skripty do assembly s mezikódem CIL a jak se tento mezikód zpracuje pomocí Mono (JIT) nebo IL2CPP (AOT); to je klíč k pochopení výkonu a podpory platforem.
+- **Kapitola 5 — Mono vs. IL2CPP:** Srovnává dva skriptovací backendy; studenti si mají odnést, že volba backendu není ideologická, ale vyplývá z cílové platformy a z toho, zda kód potřebuje dynamické generování.
+- **Kapitola 6 — Stripping, API compatibility, GC, reflexe a vlákna:** Jsou praktické důsledky runtime modelu: jak se zmenšuje build, jaké API je dostupné, jak funguje paměť, proč je většina Unity API jen pro hlavní vlákno a jak se s tím vyrovnat.
+- **Kapitola 7 — Serializace:** Vysvětluje, jak Unity ukládá data scén, prefabů a assetů; bez serializace by nefungoval Inspector, ukládání scén, prefaby ani přežití domain reloadu.
+- **Kapitola 8 — Pravidla a typy:** Převádí teorii do konkrétních podmínek: které pole se uloží, které typy jsou podporované a co dělat se slovníkem nebo vlastní třídou.
+- **Kapitola 9 — Reference a best practices:** Ukazuje rozdíl mezi kopií a referencí, roli `ScriptableObject` a zásady, které mají zabránit tichému chování (data se neuloží, ale Unity neohlásí chybu).
+- **Kapitola 10 — Fáze render pipeline:** Vysvětluje culling, rendering a post-processing jako tři opakující se kroky každého snímku; tyto kroky jsou společné všem pipeline.
+- **Kapitola 11 — Built-in, URP, HDRP:** Srovnává tři předpřipravené pipeline a jejich cílové platformy; v Unity 6.6 je důležité, že Built-in je deprecated a URP je rozumný default pro nové projekty.
+- **Kapitola 12 — SRP, vlastní pipeline a volba:** Ukazuje, že URP i HDRP stojí na Scriptable Render Pipeline, že lze psát vlastní SRP a že volba pipeline se má dělat na začátku projektu, protože pozdější přepnutí je nákladné.
+
+**Poznámky:** První část je architektonická — kde vůbec Unity začíná a končí. Druhá část je nejtechničtější: kompilace a runtime. Třetí část vysvětluje, proč se hodnoty v Inspectoru chovají tak, jak se chovají. Čtvrtá část uzavírá téma grafiky: tři pipeline a společný SRP základ.
+
+---
+
+## Slide 3 — Tři vrstvy Unity
+
+- **Vrstva 1 — Editor a nástroje:** Editor je nadstavba, která existuje pouze ve vývojovém prostředí; obsahuje Inspector, Project window, Scene view, Asset Database a build pipeline. Ve hře samotné Editor neběží, takže kód v něm nesmí být potřeba pro runtime.
+- **Editor UI a Inspector:** Inspector nezobrazuje „živý C# objekt“, ale serializovaná pole komponenty; proto se v něm objeví jen pole, která splňují pravidla serializace. Project window a Asset Database zase spravují import assetů a jejich `.meta` soubory.
+- **Build pipeline:** Při buildu Editor shromáždí scény, assety a skripty, zkompiluje je přes zvolený skriptovací backend a vytvoří výslednou aplikaci; část kódu označená jako Editor-only se do buildu vůbec nedostane.
+- **Vrstva 2 — Managed vrstva (C#):** Je to kód, který běží v .NET runtime: `MonoBehaviour`, `ScriptableObject`, vlastní třídy a veřejné API `UnityEngine.*`. Tato vrstva nevykresluje ani nepočítá fyziku; pouze řídí a konfiguruje nativní systémy.
+- **Managed fasáda:** `UnityEngine.Transform`, `UnityEngine.Camera` a podobné třídy jsou tenké C# obaly nad nativními objekty. Když v C# přečtete `transform.position`, runtime převede volání na nativní funkci, která vrátí hodnotu; tato hranice má režii a u velmi častých volání může být znát.
+- **Vrstva 3 — Nativní jádro (C/C++):** Obsahuje renderer, fyziku, animace, audio, správu scény, práci s pamětí a platformovou abstrakci. Právě zde vzniká skutečný výkon; C# vrstva pouze určuje, co se má stát.
+- **Platformová vrstva:** Nativní jádro překládá stejné operace do DirectX, Vulkanu, Metal nebo jiného grafického API podle cílové platformy; díky tomu lze stejný projekt postavit pro Windows, konzoli i mobil.
+- **„Architektura“:** C# volá nativní API přes vazby (interop) a nativní objekty drží vlastní životní cyklus. Výsledkem je hybridní model: pohodlí managed jazyka pro logiku a rychlost nativního kódu pro výkonové části.
+- **Důsledek — přechod managed → native:** Každé volání nativního API znamená přechod mezi dvěma světy; není to katastrofa, ale při milionech volání za snímek je lepší pracovat s dávkovými API (například `Transform` pole, Job System) než s jednotlivými voláními.
+- **Důsledek — nativní objekty neřídí GC:** Garbage collector uvolňuje managed objekty, ale nativní objekt (`Mesh`, `Texture`, `GameObject`) musí být zničen explicitně přes `Object.Destroy`; jinak zůstane v nativní paměti.
+- **Odtud „divné“ chování Unity:** Dvojí život objektů vysvětluje přepsané operátory `==`/`!=`, chování `null` u zničeného objektu, nutnost `Destroy` a to, proč serializace musí přemosťovat managed a nativní data.
+
+**Poznámky:** Tohle je základní mentální model celé přednášky. Unity není čistě C# engine — C# je řídící vrstva nad C++ jádrem. Když voláte `transform.position`, neděje se to v C#, ale v nativním objektu. To vysvětluje, proč existují dvě úrovně života objektů, proč je serializace potřeba a proč je volba backendu důležitá.
+
+---
+
+## Slide 4 — GameObject–Component model
+
+- **Strom scény:** `Scene` je kontejner GameObjectů; každý GameObject má právě jeden `Transform`, který určuje pozici, rotaci a měřítko, a další komponenty. Hierarchie vzniká tím, že `Transform` může mít rodiče a děti.
+- **GameObject jako kontejner:** GameObject sám nemá chování ani data specifická pro hru; je to identita a místo, kam se přidávají komponenty. Chování vzniká skládáním komponent, ne děděním z třídy `GameObject`.
+- **Komponenta `Transform`:** Je nativní komponenta přítomná u každého GameObjectu; i když ji v Inspectoru nevidíte jako samostatnou položku, je základem hierarchie a všech transformací.
+- **Nativní komponenty:** `Rigidbody`, `Camera`, `MeshRenderer` a další jsou implementované v C++ a v C# mají pouze obal. Jejich parametry se serializují a zobrazují v Inspectoru, ale výpočet probíhá nativně.
+- **Managed komponenta `MonoBehaviour`:** Skript dědící z `MonoBehaviour` je komponenta, kterou spravuje managed runtime; Unity jí posílá callbacky player loopu (`Awake`, `Start`, `Update`, `FixedUpdate`, `LateUpdate`). Skript může být na GameObjectu vícekrát, pokud to jeho logika dovolí.
+- **Skládání místo dědičnosti:** Místo hierarchie `Enemy → FlyingEnemy → BossEnemy` se v Unity používají komponenty (`Health`, `Movement`, `AI`, `Loot`). Výhodou je znovupoužitelnost a možnost kombinovat chování bez změny dědičnosti.
+- **Skripty dostávají callbacky:** Unity nevolá metody proto, že jsou ve třídě, ale proto, že objekt je komponentou připojenou k aktivnímu GameObjectu; pořadí a podmínky volání určuje player loop a enabled stav komponenty.
+- **Dvojí identita objektu:** Každý `UnityEngine.Object` má nativní protějšek v C++ a managed wrapper v C#. Oba mají odlišný životní cyklus, což je zdroj většiny zvláštního chování Unity.
+- **`Object.Destroy`:** Zničí nativní objekt na konci aktuálního snímku (u `Destroy`) nebo okamžitě (u `DestroyImmediate` v Editoru). Managed wrapper může ještě existovat, dokud na něj někdo drží referenci.
+- **Přepsané `==` a `!=`:** Unity porovnává i stav nativního objektu, nejen managed referenci; zničený objekt se proto může tvářit jako `null`, i když C# reference stále existuje. To je důvod, proč `ReferenceEquals` v Unity není ekvivalentní `== null`.
+- **Praktický důsledek:** Po `Destroy` je nejlepší referenci nastavit na `null` a dál ji nepoužívat; spoléhat na to, že managed wrapper „ještě chvíli žije“, vede k těžko odhalitelným chybám.
+
+**Poznámky:** GameObject–Component je známý koncept, ale tady ho potřebujeme kvůli dualitě. Když v Inspectoru přetáhnete komponentu, pracujete s nativním objektem. Když na něj v C# držíte referenci, držíte managed wrapper. Tenhle rozdíl se vrátí u serializace i u GC.
+
+---
+
+## Slide 5 — Player loop a pořadí životního cyklu
+
+- **Initialization — `Awake`:** Volá se při vytvoření instance objektu, ještě před aktivací; používá se pro inicializaci vlastních referencí a stavu, který nezávisí na jiných objektech.
+- **Initialization — `OnEnable`:** Volá se po `Awake` při aktivaci objektu nebo komponenty; používá se pro registraci do událostí a opětovné zapnutí logiky. U jednoho objektu je pořadí `Awake` → `OnEnable` garantované.
+- **Initialization — `Start`:** Volá se před prvním `Update`, ale jen pokud je komponenta enabled; hodí se pro logiku, která potřebuje, aby už byly inicializované všechny objekty ve scéně.
+- **Physics — `FixedUpdate`:** Běží v pevném intervalu daném `Time.fixedDeltaTime`, nezávisle na snímkové frekvenci; sem patří práce s `Rigidbody`, síly a fyzikální výpočty, protože fyzika očekává konzistentní časový krok.
+- **Physics — kolizní a trigger callbacky:** `OnCollisionEnter`, `OnTriggerStay` a podobné se volají po `FixedUpdate`; jejich výsledek je proto třeba číst s vědomím, že fyzika už proběhla.
+- **Update — vstup a logika:** `Update` se volá jednou za vykreslený snímek a je hlavním místem pro čtení vstupu, animační logiku a herní rozhodnutí; jeho frekvence závisí na FPS, takže časové intervaly je třeba násobit `Time.deltaTime`.
+- **Coroutines:** Pokračování korutin se spouští po dokončení `Update`; `yield return null` počká do dalšího snímku, `WaitForFixedUpdate` počká na další fyzikální krok a `WaitForSeconds` používá škálovaný herní čas.
+- **LateUpdate:** Volá se po všech `Update`; typické použití je kamera, která má sledovat pohyb objektu až po tom, co se objekt pohnul v `Update`. Pořadí mezi objekty je opět nutné řešit Script Execution Order, pokud na něm záleží.
+- **Rendering:** Po logice Unity provede culling, draw a post-processing; u Built-in pipeline se navíc volají callbacky jako `OnPreCull`, `OnRenderObject` a `OnPostRender`, které jsou specifické pro tuto pipeline.
+- **Teardown — `OnDisable`:** Volá se při vypnutí komponenty nebo GameObjectu; slouží k odhlášení z událostí a uvolnění zdrojů, které nechcete držet, dokud objekt znovu nezapnete.
+- **Teardown — `OnDestroy`:** Volá se při zničení objektu, typicky po `Destroy`; zde se uvolňují nativní zdroje a ruší se registrace. `OnApplicationQuit` se volá před ukončením aplikace.
+- **Pořadí mezi objekty:** Unity garantuje pořadí callbacků v rámci jednoho objektu, ale ne mezi různými objekty; pokud na pořadí záleží, použijte **Script Execution Order** nebo explicitní inicializaci z jednoho místa.
+- **Praktický důsledek:** Fyziku dělejte ve `FixedUpdate`, vstup a rozhodování v `Update`, kameru v `LateUpdate` a jednorázovou inicializaci v `Awake`/`Start`; tím se vyhnete většině problémů s časováním.
+
+**Poznámky:** Často se řeší „proč se mi to volá dřív než ono“. Odpověď je player loop. Zdůraznit dvě věci: fyzika běží ve fixním kroku, a pořadí mezi různými objekty není garantované. Zároveň upozornit, že část render callbacků je legacy — v URP a HDRP se používá jiný mechanismus.
+
+---
+
+## Slide 6 — Cesta C# kódu do buildu
+
+- **C# zdroj:** Skripty v projektu jsou textové soubory `.cs`; jejich umístění a příslušnost k assembly určují, kdy se zkompilují a jaké závislosti mohou používat.
+- **Roslyn:** Je oficiální C# kompilátor od Microsoftu; v Unity překládá zdrojové soubory do managed assemblies. Roslyn sám o Unity nic neví, takže výsledkem je běžný .NET mezikód.
+- **Managed assembly (`.dll`):** Obsahuje metadata a CIL/MSIL — platformově nezávislý mezikód, který ještě není strojový kód. Assembly je základní kompilační jednotka a v Unity ji lze řídit soubory `.asmdef`.
+- **Assembly Definitions:** Soubor `.asmdef` rozděluje projekt na menší kompilační celky; změna skriptu v jedné assembly nemusí rekompilovat celý projekt, což zrychluje iteraci. Zároveň zabraňuje nechtěným závislostem mezi částmi kódu.
+- **Packages a pluginy:** Unity kompiluje i balíčky z Package Manageru a pluginy; pořadí kompilace určují závislosti mezi asmdef a balíčky. Cyklické závislosti kompilátor odmítne.
+- **Skriptovací backend:** Rozhoduje, co se s CIL stane dál. Mono jej načte do runtime a zkompiluje JIT, IL2CPP jej převede do C++ a zkompiluje AOT při buildu.
+- **Runtime / nativní binárka:** U Mono je součástí buildu runtime a assembly; u IL2CPP je výsledkem nativní binárka pro cílovou platformu. Stejný C# kód tak může skončit jako úplně jiný artefakt.
+- **Proč na tom záleží:** Volba backendu ovlivní dobu buildu, velikost binárky, start aplikace, runtime výkon, dostupnost reflexe a dynamického kódu i seznam podporovaných platforem.
+- **Praktický důsledek:** Když něco funguje v Editoru a ne v buildu, první otázka je, zda to nezávisí na JIT nebo na dynamickém generování kódu, které IL2CPP nepodporuje.
+- **Pozor na „stejný kód“:** Stejný C# kód se může chovat odlišně kvůli strippingu, AOT generikům, reflexi nebo rozdílnému profilu .NET; proto je nutné testovat na cílové platformě.
+
+**Poznámky:** Tady se láme celá druhá kapitola. C# není v buildu přímo — vždy existuje mezikód. Backend určuje, jestli se mezikód zpracuje za běhu, nebo předem. To ovlivní rychlost, velikost, platformy i to, jestli funguje dynamické generování kódu.
+
+---
+
+## Slide 7 — Dva skriptovací backendy
+
+- **Mono:** Je historický skriptovací backend Unity; používá runtime Mono a kompilaci JIT. V Editoru běží vždy, takže vývoj a ladění jsou rychlé; do buildu se dostane jen tehdy, když je pro platformu zvolený.
+- **Mono a JIT:** Metoda se zkompiluje při prvním volání, ne při startu aplikace; to zrychluje build a umožňuje dynamické generování kódu, ale výkon za běhu je méně předvídatelný a runtime musí být součástí aplikace.
+- **IL2CPP:** Je backend vyvíjený Unity; převádí CIL do C++ a používá nativní kompilátor platformy. Výsledkem je nativní binárka bez JIT, což přináší vyšší výkon, širší podporu platforem a obtížnější reverzní inženýrství.
+- **Kdy je IL2CPP povinný:** Na iOS, konzolích a WebGL není JIT povolený, takže je IL2CPP jediná možnost. Na Androidu a desktopu lze volit mezi Mono a IL2CPP, přičemž pro release se obvykle volí IL2CPP.
+- **Editor vs. build:** Editor vždy běží na Mono, i když je pro build zvolený IL2CPP; proto vás Editor neupozorní na problémy, které se projeví až v AOT buildu.
+- **Per-platform nastavení:** `Project Settings > Player > Other Settings > Scripting Backend` lze nastavit zvlášť pro každou platformu; projekt tak může mít jiný backend pro Android a jiný pro iOS.
+- **Dynamický kód:** Mono umožňuje `System.Reflection.Emit` a další dynamické techniky; IL2CPP ne, protože vše musí být známo při buildu. Knihovny závislé na dynamickém kódu je proto třeba testovat nebo nahradit.
+- **Praktický důsledek:** Volba backendu není „lepší/horší“, ale „co platforma dovolí a co projekt potřebuje“; u multi-platform projektu se vyplatí navrhnout kód AOT-safe od začátku.
+
+**Poznámky:** Backend není „lepší nebo horší“ — je to volba podle platformy a potřeb. Editor vždy běží na Mono, takže vývoj je rychlý. Do buildu se ale dostane to, co zvolíte. Pro iOS nebo konzole nemáte na výběr.
+
+---
+
+## Slide 8 — Mono a JIT
+
+- **Mono runtime:** Mono obsahuje vlastní runtime, který načte managed assembly, spravuje objekty a volá metody; v Unity je součástí buildu, pokud je Mono zvolený backend.
+- **JIT kompilace:** Just-in-time znamená, že se metoda přeloží do strojového kódu při prvním volání; první volání je pomalejší, další už používají zkompilovanou verzi. To je výhodné pro rychlou iteraci a běžný vývoj.
+- **Strojový kód až na cíli:** Mono negeneruje nativní binárku předem; kód se přizpůsobí architektuře zařízení až za běhu, což usnadňuje přenositelnost, ale znamená závislost na runtime.
+- **Editor a Enter Play Mode:** Editor používá Mono vždy; díky JIT a rychlé rekompilaci je možné rychle spouštět Play mode a měnit skripty. Domain reload a serializace přitom zajišťují, že se část stavu zachová.
+- **Plus — rychlý build a malá binárka:** Build nemusí překládat celý projekt do C++; výsledná binárka bývá menší a build rychlejší, protože se kompiluje až za běhu.
+- **Plus — dynamický kód a reflexe:** Mono podporuje plnou reflexi a dynamické generování kódu, takže fungují knihovny a frameworky, které tyto techniky používají.
+- **Mínus — dostupnost platformy:** JIT není povolený na iOS, konzolích a WebGL; na těchto platformách Mono vůbec nelze použít.
+- **Mínus — výkon a start:** Start aplikace může být pomalejší kvůli načtení runtime a JIT kompilaci; výkon je méně předvídatelný než u předem zkompilovaného nativního kódu.
+- **Mínus — runtime v buildu:** Mono runtime musí být součástí aplikace, což zvyšuje velikost a přidává další vrstvu, kterou je třeba udržovat.
+- **Kdy Mono použít:** Pro prototypy, nástroje, desktopové buildy a vývoj v Editoru; pro release na platformách vyžadujících AOT je vhodnější IL2CPP.
+
+**Poznámky:** JIT znamená „až za běhu“. Výhodou je flexibilita a rychlý vývoj, nevýhodou závislost na runtime a horší predikovatelnost výkonu. Pro prototypy a desktop je Mono pohodlná volba.
+
+---
+
+## Slide 9 — IL2CPP a AOT
+
+- **Krok 1 — Roslyn:** C# kompilátor přeloží všechny skripty do managed assemblies (`.dll`) obsahujících CIL; tento krok je stejný jako u Mono, takže zdrojový kód zůstává přenositelný.
+- **Krok 2 — Managed bytecode stripping:** Unity odstraní z assemblies kód, který podle analýzy není použitý; cílem je zmenšit výsledný build. Stripping je u IL2CPP vždy aktivní a může odstranit i kód volaný pouze přes reflexi, pokud není označený jako preservovaný.
+- **Krok 3 — IL2CPP konverze:** IL2CPP převede CIL všech assemblies do standardního C++ kódu; nevytváří interpret ani bytecode runtime, ale skutečný C++ zdroj, který lze dál kompilovat nativním toolchainem.
+- **Krok 4 — Nativní kompilátor:** Platformní C++ kompilátor (například Xcode, Clang, MSVC nebo konzolový toolchain) přeloží vygenerovaný C++ do strojového kódu cílové architektury.
+- **Krok 5 — Výsledný artefakt:** Unity vytvoří spustitelný soubor nebo DLL podle platformy; výsledná aplikace už neobsahuje C# runtime ani JIT, pouze nativní kód a data.
+- **Běh bez JIT:** Za běhu se nic nekompiluje, takže start je rychlejší a výkon stabilnější; na druhou stranu nelze generovat nový kód za běhu.
+- **Širší podpora platforem:** Díky AOT lze cílit iOS, konzole a WebGL, kde by JIT nebyl povolen; to je hlavní důvod, proč IL2CPP existuje.
+- **Vyšší výkon a bezpečnost:** Nativní kód obvykle běží rychleji než JIT a je obtížnější jej decompilovat, což ztěžuje reverzní inženýrství a modding.
+- **Delší build a větší binárka:** Celý projekt se kompiluje do C++ a poté nativně, což může výrazně prodloužit build; generika a velké projekty mohou binárku nafouknout.
+- **AOT-safe kód:** Je třeba se vyhnout dynamickému generování kódu, `Reflection.Emit`, dynamickým proxy a generikům vytvářeným za běhu; knihovny je nutné testovat v IL2CPP buildu, ne jen v Editoru.
+
+**Poznámky:** IL2CPP je kompilátor, ne interpret. Klíčové je, že výsledkem je běžný C++ kód zkompilovaný nativním toolchainem. To přináší výkon a podporu platforem, ale bere dynamické funkce .NET. Když používáte knihovnu, která generuje kód za běhu, v IL2CPP nepojede.
+
+---
+
+## Slide 10 — JIT vs. AOT
+
+- **Kdy se kompiluje:** Mono kompiluje metody JIT při prvním volání za běhu, zatímco IL2CPP kompiluje celý projekt AOT už při buildu; z tohoto rozdílu se odvíjejí všechny ostatní vlastnosti v tabulce.
+- **Rychlost iterace:** Mono umožňuje rychlý build a okamžité spuštění v Editoru, takže vývojový cyklus je krátký; IL2CPP build trvá déle, protože musí projít konverzí do C++ a nativní kompilací.
+- **Start aplikace:** Mono musí při startu načíst runtime a postupně kompilovat metody, což může být pomalejší; IL2CPP startuje jako běžná nativní aplikace, protože strojový kód je připravený předem.
+- **Runtime výkon:** Mono může být v některých scénářích rychlý díky JIT optimalizacím, ale výkon je méně předvídatelný; IL2CPP poskytuje stabilnější a obvykle vyšší výkon, protože kompilátor má více času na optimalizaci.
+- **Velikost binárky:** Mono binárka obsahuje runtime a assembly, ale nebývá tak velká jako IL2CPP; IL2CPP generuje nativní kód pro všechny použité metody, což může binárku výrazně zvětšit.
+- **Dynamické generování kódu:** Mono ho podporuje, protože JIT umí zkompilovat nově vytvořený IL; IL2CPP ne, protože veškerý kód musí být známý při buildu.
+- **Reflexe:** Mono podporuje plnou reflexi včetně dynamického vytváření typů; IL2CPP podporuje reflexi jen v rozsahu, který je známý kompilátoru, a citlivý kód je třeba anotovat nebo preservovat.
+- **Podpora platforem:** Mono je dostupný na desktopu a části mobilních platforem, kde je JIT povolen; IL2CPP je nutný na iOS, konzolích a WebGL a dostupný i jinde.
+- **Ladění:** Mono se ladí pohodlně v Editoru a pomocí managed debuggeru; IL2CPP se ladí na nativní úrovni, což je složitější a vyžaduje specifické nástroje.
+- **Jak tabulku číst:** Neexistuje univerzálně lepší backend; rozhoduje cílová platforma, požadavek na dynamický kód, tolerance k délce buildu a potřeba předvídatelného výkonu.
+
+**Poznámky:** Tabulka je shrnutím předchozích dvou slidů. Je třeba si zapamatovat hlavně tři řádky: kdy se kompiluje, jestli funguje dynamický kód a jaké platformy to podporuje.
+
+---
+
+## Slide 11 — Výběr backendu podle platformy
+
+- **Editor — vždy Mono:** Editor používá Mono bez ohledu na to, jaký backend je zvolený pro build; to zajišťuje rychlý vývoj a možnost ladit managed kód. Znamená to ale, že Editor neodhalí AOT problémy.
+- **Windows / macOS / Linux:** Desktopové platformy podporují Mono i IL2CPP; Mono je vhodný pro rychlé buildy a vývoj, IL2CPP pro release s vyšším výkonem a ochranou kódu.
+- **Android:** Podporuje Mono i IL2CPP; pro vývoj se hodí Mono, pro release se obvykle používá IL2CPP kvůli výkonu a menší závislosti na runtime.
+- **iOS:** Vyžaduje IL2CPP, protože Apple nepovoluje JIT; veškerý kód musí být zkompilovaný AOT. Projekt, který používá dynamické generování kódu, na iOS nepojede.
+- **Konzole (PlayStation, Xbox, Switch):** Vyžadují IL2CPP a často i specifické SDK a certifikaci; JIT na nich není dostupný.
+- **WebGL:** Vyžaduje IL2CPP, protože běží ve webovém prostředí bez JIT; výsledkem je WebAssembly a nativní kód, který se spouští v prohlížeči.
+- **Per-platform nastavení:** Backend se nastavuje zvlášť pro každou platformu v `Player Settings`; lze mít Mono pro desktop a IL2CPP pro iOS ve stejném projektu.
+- **AOT-safe kód:** Pokud cílíte na iOS, konzole nebo WebGL, vyhněte se `Reflection.Emit`, dynamickým proxy, generikům vytvářeným za běhu a knihovnám, které generují kód za běhu.
+- **Testování na cíli:** Build je nutné otestovat na cílové platformě, protože stripping, AOT a rozdílný runtime se v Editoru neprojeví; ideálně zařaďte IL2CPP build do CI.
+- **Praktický důsledek:** Nejčastější produkční chyba je „funguje v Editoru, spadne na iOS“; příčinou bývá právě rozdíl Mono/JIT vs. IL2CPP/AOT.
+
+**Poznámky:** Tady je nejčastější produkční chyba: něco funguje v Editoru a spadne to na iOS. Důvodem je Mono vs. IL2CPP. Zdůraznit, že nastavení je per-platform a že Editor nikdy neběží na IL2CPP, takže vás na AOT problémy neupozorní.
+
+---
+
+## Slide 12 — Managed code stripping
+
+- **Princip strippingu:** Unity analyzuje assemblies a odstraní typy, metody a pole, které podle statické analýzy nejsou použité; cílem je zmenšit velikost buildu a zkrátit načítání.
+- **Mono — vypnuto ve výchozím stavu:** Při Mono backendu je stripping ve výchozím nastavení vypnutý, takže se do buildu dostane více kódu; lze jej zapnout, ale není to nutné pro funkčnost.
+- **IL2CPP — nelze vypnout:** U IL2CPP je stripping vždy aktivní, protože je součástí pipeline; to znamená, že kód volaný pouze přes reflexi může být odstraněn, pokud není označený.
+- **Managed Stripping Level:** Úroveň strippingu se nastavuje v `Player > Other Settings`; vyšší úroveň odstraní více kódu a zmenší build, ale zvyšuje riziko, že odstraní něco potřebného.
+- **Riziko reflexe:** Pokud kód voláte podle jména (`Type.GetType`, `Activator.CreateInstance`, serializace přes reflexi), statická analýza nemusí zjistit, že je potřeba; výsledkem je `MissingMethodException` nebo `TypeLoadException` až za běhu.
+- **Riziko generování kódu:** Kód vytvořený za běhu nebo dynamicky načtený plugin nemusí být v analýze viditelný; u IL2CPP navíc dynamické generování obecně nefunguje.
+- **Řešení `[Preserve]`:** Atribut `[Preserve]` označí typ nebo metodu, kterou stripping nesmí odstranit; používá se cíleně, protože plošné vypnutí strippingu zvětšuje build.
+- **Řešení `link.xml`:** XML soubor s pravidly pro zachování typů a assembly; hodí se pro knihovny, do kterých nechcete zasahovat, nebo pro hromadné zachování celé assembly.
+- **Správné asmdef závislosti:** Stripping pracuje s assembly; pokud kód není v žádné závislosti, může být odstraněn. Správné rozdělení do asmdef a explicitní závislosti pomáhají analyzátoru.
+- **Stripping je optimalizace velikosti:** Nezlepšuje runtime výkon přímo; platíte za něj delším buildem a rizikem chyb, ale získáváte menší binárku a rychlejší distribuci.
+
+**Poznámky:** Stripping je typický zdroj „works in Editor, fails in build“. Editor Mono stripping obvykle vypnutý má, IL2CPP ho má vždy. Pokud používáte serializaci přes reflexi nebo DI framework, musíte kód označit jako preservovaný.
+
+---
+
+## Slide 13 — API Compatibility Level
+
+- **API Compatibility Level:** Určuje, jakou množinu .NET API má projekt k dispozici; v Unity se nastavuje v `Player > Other Settings > Api Compatibility Level`.
+- **.NET Standard:** Je doporučený a výchozí profil pro nové projekty; nabízí menší API surface, menší build a lepší přenositelnost mezi platformami.
+- **Menší API surface:** Čím méně API je dostupných, tím méně kódu a metadat se do buildu dostane; to zmenšuje binárku a snižuje riziko nekompatibility.
+- **Cross-platform kompatibilita:** .NET Standard implementují všechny .NET runtimes, takže kód napsaný proti němu má větší šanci běžet na Mono i IL2CPP a na různých platformách.
+- **.NET Framework:** Nabízí širší API, ale je vázanější na konkrétní runtime a platformu; může být nutný pro legacy knihovny, které .NET Standard nepodporují.
+- **Větší binárka a riziko:** Širší API znamená více kódu a větší pravděpodobnost, že některá knihovna bude záviset na nepodporovaném chování; vždy je nutné testovat na cíli.
+- **Nastavení:** `Project Settings > Player > Other Settings > Api Compatibility Level`; nastavení je opět per-platform, takže se může lišit mezi desktopem a mobilem.
+- **Nepodporované knihovny:** Ne všechny systémové knihovny jsou v Unity dostupné; příkladem je `System.Drawing`, které závisí na platformě a v Unity se nedoporučuje.
+- **Výkon a alokace:** Chování knihoven se mezi verzemi Unity může měnit; dokumentace explicitně neposkytuje garance výkonu ani alokací pro všechny verze.
+- **Praktický důsledek:** Pro nový projekt zůstaňte na .NET Standard, dokud vás konkrétní chybějící API nebo knihovna nedonutí přejít na .NET Framework; přechod pak zdůvodněte a otestujte.
+
+**Poznámky:** Programátoři často přepnou na „.NET Framework“, protože jim chybí nějaká třída. To je někdy nutné, ale vždy za cenu přenositelnosti a velikosti. Pro nový projekt zůstaňte na .NET Standard, dokud vás něco konkrétního donutí jinak.
+
+---
+
+## Slide 14 — Garbage collector
+
+- **Boehm GC:** Unity používá konzervativní garbage collector Boehm pro Mono i IL2CPP; spravuje managed haldu a uvolňuje objekty, na které už neexistuje reference.
+- **Managed halda:** Obsahuje instance tříd, stringy, pole, boxované hodnoty a další objekty vytvořené v C#; alokace na haldě mohou vyvolat GC a způsobit zásek.
+- **Nativní objekty:** `UnityEngine.Object` a jeho potomci mají nativní protějšek, který GC nespravuje; nativní paměť se uvolňuje přes `Object.Destroy`, ne garbage collectorem.
+- **Incremental GC:** Výchozí režim rozděluje práci GC do více snímků, takže nedojde k jednomu dlouhému záseku; může ale běžet častěji a mírně snižovat výkon.
+- **Stop-the-world GC:** Jednorázové zastavení běhu a uvolnění paměti; může být efektivnější, ale způsobuje citelné záseky, zejména u velké haldy.
+- **Nastavení:** `Player > Other Settings > Use incremental GC`; vypnutí incremental režimu přepne na stop-the-world a obecně se nedoporučuje.
+- **`Scripting.GarbageCollector`:** API umožňuje GC úplně vypnout nebo ručně spustit; používá se jen ve specifických případech, protože bez GC roste paměť a hrozí její vyčerpání.
+- **Profiler:** Alokace se měří v Profileru v sekci Memory a GC Alloc; bez měření nelze poznat, která část kódu skutečně alokuje.
+- **Alokace ve `Update`:** Stringy, LINQ, `foreach` přes nové kolekce, boxování a closures vytvářejí garbage každý snímek; opakované alokace vedou k častému GC a mikrozásekům.
+- **Cíl:** Nulové alokace ve frame loopu; používejte object pooling, cachované kolekce, `StringBuilder`, `for` místo LINQ a strukturální porovnávání bez boxování.
+
+**Poznámky:** GC je nejčastější příčina mikrozáseků. Incremental GC je kompromis: nerozloží práci do jednoho framu, ale může běžet častěji. Vysvětlit, že optimalizace začíná měřením, ne vypnutím GC.
+
+---
+
+## Slide 15 — UnityEngine.Object: dva životy jednoho objektu
+
+- **C# wrapper:** Managed objekt v C# obsahuje referenci nebo handle na nativní objekt; není to kopie dat, ale obal, přes který se volá nativní API.
+- **Nativní objekt:** Skutečná data a chování jsou v C++ (například `GameObject`, `Mesh`, `Texture`); nativní objekt má vlastní životnost a není spravován GC.
+- **`Object.Destroy()`:** Zničí nativní objekt; u `Destroy` se zničení provede na konci snímku, u `DestroyImmediate` okamžitě. Managed wrapper může po zničení ještě existovat.
+- **Managed wrapper po zničení:** Dokud na wrapper existuje reference, GC ho neuvolní; wrapper ale už nemá platný nativní protějšek, takže volání jeho metod může selhat nebo vrátit výchozí hodnotu.
+- **GC uvolní wrapper:** Teprve když zmizí poslední managed reference, GC může wrapper uvolnit; to je důvod, proč je důležité reference po zničení nulovat.
+- **Zničený `MonoBehaviour`/`ScriptableObject`:** Unity je znovu nevytvoří; pokud potřebujete novou instanci, musíte ji vytvořit explicitně přes `AddComponent` nebo `ScriptableObject.CreateInstance`.
+- **Přepsané `==` a `!=`:** Unity porovnává managed referenci i stav nativního objektu; zničený objekt se proto může rovnat `null`, i když C# reference stále existuje.
+- **`ReferenceEquals`:** Porovnává pouze managed reference, takže u zničeného objektu může vrátit `false`, i když `obj == null` vrátí `true`; v Unity to není totéž.
+- **`WeakReference`:** Nad `UnityEngine.Object` není podporován, protože jeho životnost je svázaná s nativním objektem; použití vede k nekonzistentnímu chování.
+- **`DestroyImmediate`:** Slouží pro Editor a okamžité zničení; v runtime se používá jen výjimečně, protože může rozbít iteraci nebo fyzikální stav.
+- **Praktické pravidlo:** Po zničení objektu nastavte referenci na `null`, nekontrolujte `null` přes `ReferenceEquals` a nespoléhejte na to, že wrapper bude fungovat déle než nativní objekt.
+
+**Poznámky:** Tohle je klasika, na kterou narazí každý. Vysvětlit, že `== null` v Unity není jen porovnání referencí, ale dotaz na nativní objekt. Proto může být „objekt“ nenullový z pohledu C# a přesto se chovat jako null. A proto nelze použít WeakReference.
+
+---
+
+## Slide 16 — Reflexe, vlákna a async/await
+
+- **Reflexe — cache:** Unity cachuje objekty `System.Reflection` (typy, metody, property) a tyto objekty nejsou uvolňovány GC; cache proto může dlouhodobě růst.
+- **Reflexe — skenování:** Volání jako `Assembly.GetTypes` nebo `Type.GetMethods` procházejí metadata a vytvářejí dočasné objekty; časté volání ve `Update` může vytvářet GC overhead a zpomalovat hru.
+- **Reflexe — řešení:** Potřebná metadata předpočítejte v Editoru, uložte je do serializovaných dat nebo vygenerujte kód; za běhu pak jen čtěte hotovou tabulku.
+- **Vlákna — thread safety:** Unity API není thread-safe; většina metod musí být volána z hlavního vlákna, protože nativní objekty nejsou chráněné zámky.
+- **Vlákna — výjimka:** V development buildu Unity vyhodí výjimku, pokud zavoláte Unity API z jiného vlákna; v release buildu může dojít k tichému poškození stavu.
+- **Vlákna — bezpečný způsob:** Pro výpočty nad daty použijte Job System a Burst; pro práci s Unity objekty použijte hlavní vlákno nebo explicitní synchronizaci.
+- **async/await — SynchronizationContext:** Unity přepisuje výchozí `SynchronizationContext` na `UnitySynchronizationContext`, který vrací pokračování na hlavní vlákno.
+- **async/await — await a Task.Run:** `await` po dokončení vrátí řízení na hlavní vlákno; `Task.Run` spouští práci na thread poolu, kde nesmíte volat Unity API.
+- **async/await — Play mode:** Unity sám nezastaví async tasky po ukončení Play mode; tasky mohou pokračovat a přistupovat ke zničeným objektům, pokud se odhlásíte přes `EditorApplication.playModeStateChanged`.
+- **Job System:** Nabízí bezpečné paralelní zpracování dat s kontrolou závislostí a bez ručního spravování vláken; je vhodný pro výpočty, ne pro volání Unity API.
+
+**Poznámky:** async/await je užitečný, ale v Unity platí tři pravidla: hlavní vlákno, hlavní vlákno, hlavní vlákno. Job System je bezpečnější cesta pro výpočty nad daty. U reflexe zdůrazněte, že cache není GC — takže i „jen čtení“ může dlouhodobě růst.
+
+---
+
+## Slide 17 — Serializace: co to je a proč existuje
+
+- **Definice serializace:** Serializace je automatický proces převodu datových struktur nebo stavu GameObjectu do formátu, který Unity umí uložit a později rekonstruovat; opakem je deserializace.
+- **Scény:** Ukládají hierarchii GameObjectů, komponenty a jejich serializovaná pole; bez serializace by se po zavření scény ztratilo rozmístění objektů i nastavení komponent.
+- **Prefaby:** Prefab je serializovaná šablona; instance přebírá uložené hodnoty a může je přepisovat. Změny v prefabu se podle režimu applied/overrides promítají do instancí.
+- **Reference mezi objekty:** Serializace ukládá odkazy mezi komponentami a assety, například `Rigidbody` na jiný objekt nebo `Material` na asset; reference se při načtení obnoví.
+- **Assety a Inspector:** `ScriptableObject`, materiály, animace a importní nastavení jsou serializované assety; Inspector zobrazuje právě serializovaná pole a změna hodnoty se zapíše do assetu nebo scény.
+- **Undo/Redo:** Editor používá serializaci k ukládání stavu pro undo; proto se změny polí projevují i v undo historii.
+- **Domain reload:** Při rekompilaci skriptů nebo přechodu do Play mode Unity znovu načte managed doménu; serializovaná pole tento reload přežívají, neserializovaná data se ztratí.
+- **Play mode:** Při vstupu do Play mode Editor serializuje stav scény, aby se po ukončení mohl vrátit; proto se některé změny v Play mode po ukončení ztratí.
+- **Build:** Build ukládá serializovaná data do scén a assetů; kód, který není serializovaný, musí být při startu znovu vytvořen nebo načten jinak.
+- **Klíčová věta:** Serializace je most mezi managed světem a trvalým úložištěm; vše, co má přežít reload nebo být editovatelné v Inspectoru, musí být serializované.
+
+**Poznámky:** Uživatelé berou Inspector jako samozřejmost. Tady je potřeba ukázat, že za ním stojí serializace. Když položíte do třídy pole, Unity ho musí umět uložit — jinak se hodnota ztratí při každém reloadu. To je důvod, proč existují pravidla na dalším slidu.
+
+---
+
+## Slide 18 — Pravidla: která pole se serializují
+
+- **Public pole:** Veřejné pole je serializované automaticky; je viditelné v Inspectoru a jeho hodnota se ukládá do scény nebo prefabu. To je nejjednodušší, ale ne vždy nejbezpečnější způsob.
+- **`[SerializeField]`:** Atribut zpřístupní serializaci i u privátního pole; zachová zapouzdření v C# a přitom umožní editaci v Inspectoru. Používá se pro většinu interních stavů komponenty.
+- **Statická pole:** `static` pole patří třídě, ne instanci; serializace ukládá stav instancí, takže statická pole se neukládají. Po restartu aplikace se inicializují znovu.
+- **Konstanty:** `const` je kompilační konstanta, která se do buildu zapíše jako hodnota; nemá smysl ji serializovat, protože se nemění za běhu.
+- **Readonly pole:** `readonly` lze nastavit jen v konstruktoru nebo inicializátoru; serializace by musela hodnotu měnit za běhu, což jazyk nedovoluje, proto se neserializuje.
+- **Privátní pole bez atributu:** Unity ho nevidí a neuloží; v Inspectoru se neobjeví a po reloadu se hodnota ztratí. To je častý zdroj „proč se mi hodnota neuložila“.
+- **Serializovatelný typ:** I když pole splní viditelnost, musí mít typ, který Unity umí serializovat; jinak se neuloží nebo se uloží jen část.
+- **Properties:** Automatické property nejsou serializované, protože kompilátor je převádí na metody a backing field; výjimkou je explicitní backing field nebo hot-reload.
+- **Příklad „projde“:** `public int health`, `[SerializeField] private int armor` a `[SerializeField] private Weapon weapon` splňují viditelnost i typ; všechny se objeví v Inspectoru.
+- **Příklad „neprojde“:** `static`, `const`, `readonly` a privátní pole bez atributu se neuloží; u `readonly` navíc nelze hodnotu měnit ani serializací.
+- **Praktický důsledek:** Serializace selhává tiše; žádná výjimka, jen prázdné nebo výchozí pole. Proto je dobré po změně dat zkontrolovat Inspector a otestovat reload.
+
+**Poznámky:** Tohle je nejpraktičtější slide celé kapitoly. Je třeba si zapamatovat tři podmínky. Čtvrtá věc — properties — je častý omyl: `public int Health { get; set; }` se v Inspectoru neobjeví.
+
+---
+
+## Slide 19 — Podporované typy
+
+- **Primitiva:** `int`, `float`, `bool` a `string` jsou základní typy, které Unity serializuje nativně; každé pole těchto typů se uloží přímo, pokud splňuje viditelnost a není statické/readonly.
+- **Enumy:** Enumy do 32 bitů se serializují jako celé číslo; běžné enumy v C# mají ve výchozím stavu 32bitový základ, takže fungují. Enum s jiným základem nebo příliš velkými hodnotami může být problém.
+- **Unity structy:** `Vector2`, `Vector3`, `Rect`, `Color` a `AnimationCurve` mají vlastní serializační podporu; Unity je ukládá po složkách a zobrazuje v Inspectoru jako vhodné widgety.
+- **Vlastní `struct` s `[Serializable]`:** Struct je hodnotový typ; pokud je označený `[Serializable]`, Unity ho uloží inline, tedy celou hodnotu zkopíruje do vlastníka. To je výhodné pro malá data.
+- **Vlastní `class` s `[Serializable]`:** Třída musí mít atribut `[Serializable]` a nesmí být statická; Unity ji ukládá inline jako kopii, pokud nepoužijete `[SerializeReference]`.
+- **Reference na `UnityEngine.Object`:** `GameObject`, `Material`, `ScriptableObject` a další potomci `UnityEngine.Object` se ukládají jako reference na asset nebo objekt, ne jako kopie dat.
+- **Pole (`T[]`):** Jednorozměrné pole podporovaného typu se serializuje; délka a jednotlivé prvky se ukládají, takže po načtení má pole stejnou velikost.
+- **`List<T>`:** Seznam podporovaného typu se serializuje podobně jako pole; Unity ukládá jeho prvky, ale ne kapacitu ani interní stav.
+- **Nepodporovaná vícerozměrná pole:** Unity neumí serializovat `T[,]` ani `T[][]`; řešením je převést data na jednorozměrné pole a indexovat ručně, nebo použít vlastní serializovatelnou strukturu.
+- **Nepodporovaný `Dictionary<K,V>`:** Slovník není nativně serializovatelný; řešením je dvojice paralelních polí nebo implementace `ISerializationCallbackReceiver`.
+- **Nested container typy:** Ani `List<List<T>>` nebo `Dictionary<string, List<T>>` nejsou podporované; Unity neumí rekurzivně rozložit vnořené kontejnery.
+- **Hloubka zanoření:** Podpora je omezená i hloubkou; příliš složité nebo rekurzivní struktury se neuloží spolehlivě. Pro složitá data je lepší použít vlastní serializaci nebo `ScriptableObject`.
+- **Praktický důsledek:** Když pole v Inspectoru chybí, první kontrola je, zda jeho typ patří mezi podporované; když chybí jen část dat, bývá příčinou nepodporovaný vnořený typ.
+
+**Poznámky:** Zde se láme představa „C# objekt = serializovaný objekt“. Unity podporuje jen omezenou množinu. Slovník je nejčastější případ — programátoři ho chtějí použít a diví se, že ho Inspector neukáže. Řešení přijde na slidu 21.
+
+---
+
+## Slide 20 — Vlastní třídy: inline vs. SerializeReference
+
+- **Podmínka `[Serializable]`:** Vlastní třída nebo struct musí mít tento atribut, jinak ji Unity neumí serializovat; atribut se dědí na potomky, ale je lepší jej uvádět explicitně.
+- **Nesmí být statická:** Statická třída nemá instance a nemůže být součástí serializovaného objektu; její data patří typu, ne instanci.
+- **Inline serializace:** Výchozí režim zkopíruje hodnotu objektu do vlastníka; pokud stejný objekt přiřadíte do dvou polí, vzniknou dvě nezávislé kopie a změna jedné neovlivní druhou.
+- **`[SerializeReference]`:** Uloží managed referenci na jednu instanci; všechny reference ukazují na stejný objekt a změny jsou viditelné všude.
+- **Sdílení instance:** Inline sdílení nepodporuje, protože vytváří kopie; `[SerializeReference]` sdílení umožňuje, ale zvyšuje režii a složitost Inspectoru.
+- **`null` hodnota:** Inline pole nemůže být `null`, protože hodnota je součástí vlastníka; `[SerializeReference]` může být `null`, což je užitečné pro volitelné komponenty.
+- **Cyklické grafy:** Inline serializace neumí cykly, protože by se zacyklila; `[SerializeReference]` je umí, protože ukládá reference, ne hodnoty.
+- **Polymorfismus:** Inline uloží konkrétní typ deklarovaný v poli; `[SerializeReference]` umí uložit instanci odvozené třídy a při načtení ji znovu vytvořit.
+- **Režie:** `[SerializeReference]` má vyšší režii při serializaci i v Inspectoru; používá se proto jen tam, kde je potřeba null, sdílení, cykly nebo polymorfismus.
+- **Kód:** `Weapon` označený `[Serializable]` a pole `[SerializeField] private Weapon weapon` se uloží inline; `[SerializeReference] private AIState state` uloží referenci a umožní polymorfní stav.
+- **Praktické pravidlo:** Pro běžná data (čísla, vektory, malé konfigurační třídy) preferujte inline; pro stavové objekty s polymorfismem nebo sdílením použijte `[SerializeReference]`.
+
+**Poznámky:** Tady je důležité pochopit rozdíl. Inline znamená, že když stejný objekt přiřadíte do dvou polí, Unity uloží dvě kopie. `[SerializeReference]` udrží jednu instanci a referenci. Za to platíte režií a složitějším chováním v Inspectoru.
+
+---
+
+## Slide 21 — ISerializationCallbackReceiver
+
+- **Problém:** `Dictionary<K,V>` není v Unity nativně serializovatelný; Inspector ho nezobrazí a po reloadu by se data ztratila.
+- **`ISerializationCallbackReceiver`:** Rozhraní se dvěma metodami, které Unity volá při serializaci a deserializaci; umožňuje převést vlastní strukturu na něco, co Unity umí uložit.
+- **`OnBeforeSerialize()`:** Volá se před uložením; převede runtime strukturu (slovník) na paralelní pole klíčů a hodnot, která Unity serializovat umí.
+- **`OnAfterDeserialize()`:** Volá se po načtení; z paralelních polí znovu sestaví slovník nebo jinou runtime strukturu.
+- **Paralelní pole:** `_keys` a `_values` mají stejnou délku a stejný index odpovídá stejnému záznamu; při změně slovníku je nutné obě pole znovu naplnit.
+- **Kdy se callback volá:** Při ukládání scény, assetu, prefabu i při deserializaci; nevolá se při každé změně hodnoty v Inspectoru, ale při serializačním cyklu.
+- **Cena callbacku:** Metody běží při ukládání a načítání, takže by v nich neměly být drahé operace; stačí převést data, ne provádět síťové nebo diskové operace.
+- **Pořadí:** `OnBeforeSerialize` musí data připravit před uložením; `OnAfterDeserialize` musí být schopen pracovat i s prázdnými nebo neúplnými poli, například při prvním vytvoření objektu.
+- **Obecný vzor:** Stejný postup funguje pro jakoukoli strukturu, kterou Unity neumí uložit: převést na pole nebo jednoduché serializovatelné typy a při načtení rekonstruovat.
+- **Praktický důsledek:** Databáze itemů může zůstat privátní a Inspector vidí jen pole `_keys` a `_values`; Runtime API pracuje se slovníkem, ale serializace řeší převod.
+
+**Poznámky:** Tohle je vzor, který uživatelé ocení v praxi. Ukázka je záměrně krátká: dvě paralelní pole a dvě metody. Slovník zůstává privátní a Inspector vidí jen pole.
+
+---
+
+## Slide 22 — Reference, assety a ScriptableObject
+
+- **Reference na `UnityEngine.Object`:** Pole tohoto typu se ukládá jako reference na existující asset nebo objekt; data assetu nejsou součástí pole, pouze odkaz.
+- **Asset uložen zvlášť:** Materiál, textura nebo `ScriptableObject` existují jako samostatné soubory v projektu; více prefabů může odkazovat na stejný asset bez duplikace.
+- **Sdílení materiálu:** Když tři prefaby odkazují na stejný materiál, změna materiálu se projeví ve všech; to je výhoda pro konzistenci, ale riziko, pokud chcete mít nezávislé kopie.
+- **Běžné C# objekty:** Třídy bez dědičnosti z `UnityEngine.Object` se ukládají inline, tedy kopií; každý vlastník má svou instanci a změny se nepropagují.
+- **`[SerializeReference]`:** U běžných objektů je to jediná cesta, jak uložit referenci místo kopie; používá se pro sdílený stav nebo polymorfismus.
+- **`ScriptableObject`:** Je to asset, který lze uložit do projektu a odkazovat z více scén a prefabů; hodí se pro konfiguraci, databáze a sdílená data.
+- **Výhoda `ScriptableObject`:** Data jsou oddělená od scén, lze je editovat v Inspectoru, verzovat a znovu používat; změna assetu se projeví všude, kde je odkaz.
+- **Smazání assetu:** Odkazy na smazaný asset zůstanou v datech, ale Unity je zobrazí jako „Missing“; je nutné je opravit nebo obnovit asset.
+- **Diagram:** Tři prefaby ukazují na jeden `Material asset`; nejde o tři kopie materiálu, ale o tři reference na stejnou instanci.
+- **Praktický důsledek:** Pro sdílená data používejte `ScriptableObject` nebo reference na assety; pro lokální stav používejte inline serializaci. Kombinace obojího bez pochopení vede k nechtěnému sdílení nebo naopak k duplikaci.
+
+**Poznámky:** Tady se vysvětluje, proč je ScriptableObject tak užitečný. Není to jen „asset pro data“, je to způsob, jak sdílet jednu instanci mezi scénami a prefaby. Naopak běžná třída se vždy zkopíruje.
+
+---
+
+## Slide 23 — Best practices serializace
+
+- **Serializujte jen nutné minimum:** Každé serializované pole zvětšuje data scény nebo assetu a zvyšuje riziko nekonzistence; ukládejte jen to, co má přežít reload nebo být editovatelné.
+- **Žádná duplicitní data:** Pokud lze hodnotu odvodit z jiné, neukládejte ji; duplicitní data se mohou rozejít a vznikne nejasnost, které je správné.
+- **Žádná cached data:** Cache je runtime optimalizace a nemá se serializovat; po načtení ji znovu vytvořte nebo přepočítejte.
+- **Pozor na rekurzi:** Rekurzivní struktury mohou při serializaci způsobit nekonečné zanoření nebo velké duplikace; výjimkou jsou potomci `UnityEngine.Object` a `[SerializeReference]`, které ukládají reference.
+- **Inline jako default:** Inline je jednodušší, rychlejší a méně náchylný k chybám; `[SerializeReference]` používejte jen když potřebujete null, sdílení, cykly nebo polymorfismus.
+- **Kontrakt s Editorem:** Serializace je dohoda mezi vaším kódem a Editorem; pole, která ji poruší, se neukládají a Editor o tom nemusí dát vědět.
+- **Tiché selhání:** Neplatné pole nevyhodí výjimku, pouze se neuloží; proto je vhodné mít validační metodu nebo test, který po reloadu zkontroluje klíčová data.
+- **Verzování dat:** Při změně typu nebo významu pole je nutné myslet na stará uložená data; přejmenování pole může způsobit ztrátu hodnot, pokud se neřeší migrací.
+- **Testování:** Otevřete scénu, změňte hodnoty, uložte, znovu načtěte a ověřte, že data zůstala; totéž udělejte po přechodu do Play mode a po rekompilaci.
+- **Praktické pravidlo:** Méně polí, jasný význam, žádné duplikace a explicitní validace; serializace pak není zdrojem záhad, ale předvídatelným nástrojem.
+
+**Poznámky:** Pravidla jsou krátká, ale řeší většinu problémů. Serializace selhává tiše. Proto je dobré mít vlastní validaci a testy, které po reloadu ověří, že data zůstala.
+
+---
+
+## Slide 24 — Render pipeline: co to je
+
+- **Definice render pipeline:** Render pipeline přebírá objekty ve scéně a zobrazuje je na obrazovce; je to celý proces od rozhodnutí, co je vidět, po výsledný pixel.
+- **Culling:** Pipeline odstraní objekty, které nejsou potřeba; frustum culling odstraní objekty mimo kameru, occlusion culling objekty zakryté jinou geometrií.
+- **Frustum culling:** Využívá kamerový frustum a bounding volumes objektů; je relativně levný a běží pro každou kameru.
+- **Occlusion culling:** Zjišťuje, zda je objekt zakrytý jiným objektem; bývá dražší a používá se u složitých scén, kde ušetří více draw callů, než stojí.
+- **Rendering:** Vykreslí viditelné objekty se správným osvětlením do pixelových bufferů; sem patří shadery, stíny, materiály a geometrie.
+- **Post-processing:** Upraví pixelové buffery do finálního obrazu; příklady jsou color grading, bloom, depth of field, motion blur a anti-aliasing.
+- **Opakování každý snímek:** Celý cyklus se opakuje při každém vygenerovaném snímku; optimalizace pipeline se proto projeví jako nižší čas na snímek.
+- **Rendering path:** Je série operací, které kreslí a osvětlují objekty; není to totéž co pipeline. Pipeline je celý systém, rendering path je způsob, jakým v něm probíhá kreslení.
+- **Forward a Deferred:** Forward osvětluje objekty postupně, Deferred nejprve uloží geometrii do G-bufferu a osvětlí ji najednou; URP navíc nabízí Forward+.
+- **Kdo pipeline řídí:** Built-in je pevná a ovlivnitelná command buffery; URP a HDRP jsou SRP, takže culling, rendering i post-processing jsou C# kód.
+- **Praktický důsledek:** Volba pipeline a rendering path ovlivňuje výkon, kvalitu i možnosti rozšíření; nelze je měnit libovolně bez dopadu na shadery a assety.
+
+**Poznámky:** Culling, rendering, post-processing: tyto tři kroky platí pro všechny pipeline v Unity 6.6. Pipeline není totéž co rendering path: pipeline je celý systém, rendering path je způsob, jakým se v něm kreslí a osvětluje geometrie.
+
+---
+
+## Slide 25 — Tři render pipelines v Unity 6.6
+
+- **Unity 6.6 a Built-in deprecated:** V Unity 6.6 je Built-In Render Pipeline označená jako deprecated; bude obsolete v budoucím vydání, ale bug-fixy a údržba potrvají po celý Unity 6.7 LTS lifecycle.
+- **Co znamená deprecated:** Funkce je stále dostupná a podporovaná, ale nedoporučuje se pro nový vývoj; může přestat dostávat nové funkce a v budoucnu bude odstraněna.
+- **Co znamená obsolete:** V budoucím vydání může být označena jako obsolete nebo odstraněna; pro nové projekty je to signál, aby na ní nezačínaly.
+- **Unity 6.7 LTS:** Je poslední LTS větev, která ponese Built-in pipeline; po jejím skončení už nebude podpora.
+- **URP:** Předpřipravená SRP od Unity; nabízí škálovatelnou grafiku na všech Unity platformách, artist-friendly workflow, Shader Graph, VFX Graph a SRP Batcher.
+- **URP jako default:** Pro nové projekty je rozumný default, protože je aktivně vyvíjený, rozšiřitelný a běží na široké škále zařízení.
+- **HDRP:** Předpřipravená SRP pro high-end platformy; nabízí fyzikálně založené osvětlení a materiály, forward i deferred a compute-shader efekty.
+- **HDRP a 3D:** HDRP je určený pro 3D projekty; nemá 2D nástroje URP a nepodporuje mobilní platformy ani WebGL.
+- **Built-in:** Obecná pipeline s omezeným přizpůsobením; není postavená na SRP a je určená jen pro legacy projekty, které se dosud nepodařilo migrovat.
+- **Nelze kombinovat URP a HDRP:** Oba jsou SRP, ale mají odlišné render paths a light modely; v jednom projektu nelze používat obě současně.
+- **Praktický důsledek:** Pro nový projekt volba stojí mezi URP a HDRP; Built-in je jen dočasná volba pro existující legacy projekt.
+
+**Poznámky:** Built-in už není rovnocenná třetí volba. Pro nový projekt je rozumný default URP; HDRP je specialista na high-end. Deprecation banner čtěte doslova: podpora končí s Unity 6.7 LTS, ne dřív, ale nový projekt na Built-in nezačínejte.
+
+---
+
+## Slide 26 — Built-In Render Pipeline (deprecated)
+
+- **Deprecated v Unity 6.6:** Built-in je oficiálně označený jako deprecated; to znamená, že se nepočítá s novým vývojem, ale existující projekty dostávají opravy.
+- **Obsolete v budoucím vydání:** Unity plánuje pipeline v budoucnu označit jako obsolete; konkrétní datum odstranění není v dokumentaci 6.6 stanoveno.
+- **Podpora do konce 6.7 LTS:** Bug-fixy a údržba potrvají po celý životní cyklus Unity 6.7 LTS; to dává týmům čas na migraci.
+- **Pro nové projekty se nedoporučuje:** Nový projekt na Built-in nemá budoucnost; vzniká technický dluh, který bude nutné řešit migrací.
+- **Starší pipeline:** Built-in je původní pipeline Unity; není založená na SRP, takže její vnitřní logika je převážně nativní C++.
+- **Rendering paths:** Podporuje Forward, Deferred a Legacy Vertex Lit; každý má jiné vlastnosti a výkonové charakteristiky.
+- **Forward:** Osvětluje objekty postupně; je výchozí a jednoduchý, ale má limity na počet světel.
+- **Deferred:** Ukládá geometrii do G-bufferu a osvětluje najednou; zvládá více světel a detailnější stíny, ale spotřebovává více paměti a neumí transparentní objekty přímo.
+- **Legacy Vertex Lit:** Osvětluje jen vrcholy, ne pixely; je to velmi levná cesta pro starý hardware, ale kvalita je nízká.
+- **Command buffers a callbacky:** Built-in lze rozšířit pomocí `CommandBuffer` a callbacků jako `OnPreRender`, `OnPostRender` nebo `Camera.onPreCull`; to je hlavní způsob custom efektů.
+- **C++ a privátní source:** Většina kódu je v C++ a zdrojový kód není veřejný; přístup je nutné zakoupit od Unity. To ztěžuje úpravy ve srovnání s URP/HDRP.
+- **Migrace na URP:** URP Render Pipeline Converter převede materiály a shadery; některé custom shadery a callbacky je nutné upravit ručně.
+- **Migrace na HDRP:** HDRP Pipeline Wizard pomůže se základem, ale HDRP má odlišné materiály a často vyžaduje ruční přetvoření; migrace je náročnější.
+- **Kdy použít:** Jen existující legacy projekt, který zatím nelze migrovat; migraci naplánujte před koncem Unity 6.7 LTS.
+
+**Poznámky:** Built-in není „špatný“, je jen na konci životního cyklu.Podpora nekončí okamžitě: Unity 6.7 LTS je poslední LTS, které ho ponese. Nový projekt v Unity 6.6 startujte na URP nebo HDRP, ne na Built-in.
+
+---
+
+## Slide 27 — Universal Render Pipeline (URP)
+
+- **Co je URP:** Předpřipravená Scriptable Render Pipeline vytvořená Unity; poskytuje artist-friendly workflow a optimalizovanou grafiku.
+- **Škálovatelnost:** URP běží na všech Unity podporovaných platformách od mobilu po high-end konzole a PC; stejný projekt lze přizpůsobit různým kvalitativním úrovním.
+- **TBDR:** Tile-based deferred rendering je architektura GPU typická pro mobilní zařízení; URP je na ni optimalizovaný, protože snižuje bandwidth a počet průchodů.
+- **Untethered VR:** URP se hodí pro samostatné VR headsety, které mají omezený výkon a vyžadují efektivní rendering.
+- **Shader Graph:** Vizuální nástroj pro tvorbu shaderů bez psaní HLSL; URP ho plně podporuje, takže umělci mohou tvořit materiály bez programátora.
+- **VFX Graph:** Nástroj pro GPU particle systémy a složité vizuální efekty; URP ho podporuje a lze jím vytvářet efekty od jednoduchých částic po simulace.
+- **SRP Batcher:** Optimalizace draw callů, která seskupuje objekty se stejným shaderem; snižuje CPU režii a zlepšuje výkon zejména u scén s mnoha objekty.
+- **BatchRendererGroup a Entities:** URP je kompatibilní s BatchRendererGroup API a DOTS/Entities; umožňuje vykreslovat velké množství objektů efektivně.
+- **GPU Resident Drawer:** Systém URP 17, který používá BatchRendererGroup a GPU instancing; v URP je ve výchozím stavu vypnutý, protože vyžaduje podporu na cílové platformě.
+- **GPU occlusion culling:** Přesouvá occlusion culling na GPU; hodí se pro scény s velkým množstvím zakrytých objektů a snižuje CPU zátěž.
+- **Forward:** Výchozí rendering path; jednoduchý a předvídatelný, ale má limit na počet světel na objekt (typicky jedno směrové a až osm dalších).
+- **Deferred / Deferred+:** Ukládá geometrii do G-bufferu a osvětluje najednou; zvládá mnoho světel a detailní stíny, ale spotřebovává více paměti.
+- **Forward+:** Podobný Forward, ale bez limitu světel na GameObject; světla se vyhodnocují per-tile. Hodí se pro scény s mnoha dynamickými světly.
+- **Kdy URP použít:** Cross-platform 2D i 3D, mobil, TBDR hardware, VR, konzole i desktop; nové projekty, které chtějí rozšiřitelnost a aktivní vývoj.
+- **Render graph system:** URP 17 představil Render Graph, který zjednodušuje tvorbu vlastních render passů a optimalizuje správu zdrojů; podrobnosti jsou na samostatném slidu.
+
+**Poznámky:** URP je rozumný default pro nové projekty. „Universal“ neznamená nejnižší kvalita: znamená rozsah platforem. Ukažte tři rendering paths: Forward pro jednoduchost, Forward+ pro mnoho světel bez per-object limitu, Deferred pro mnoho světel a detailní stíny. URP 17 přinesl Render Graph a GPU Resident Drawer.
+
+---
+
+## Slide 28 — High Definition Render Pipeline (HDRP)
+
+- **Co je HDRP:** Předpřipravená Scriptable Render Pipeline od Unity pro špičkovou, vysoce věrnou grafiku; je určená pro high-end platformy a fotorealistické scény.
+- **Fyzikálně založené osvětlení:** HDRP používá fyzikální jednotky světla, správné chování materiálů a energii zachovávající výpočty; výsledkem je realističtější obraz bez ručního ladění.
+- **Fyzikálně založené materiály:** HDRP nabízí pokročilé PBR modely jako clear coat, skin, hair, eyes, subsurface scattering a water; každý model má vlastní shader a parametry.
+- **Forward rendering:** HDRP podporuje forward path, který je vhodný pro transparentní objekty a scény s menším počtem světel; osvětluje objekty postupně.
+- **Deferred rendering:** HDRP podporuje deferred path, který nejprve uloží geometrii a materiály do G-bufferu a potom osvětlí obraz; hodí se pro scény s mnoha světly.
+- **Compute shadery:** HDRP využívá compute shadery pro mnoho efektů; to vyžaduje GPU s podporou compute, což je jeden z důvodů, proč neběží na slabém hardwaru.
+- **Ray tracing:** HDRP umí ray tracing na podporovaném hardware; jde o sledování paprsků pro odrazy, stíny a globální osvětlení, které může výrazně zlepšit realismus.
+- **Render Graph:** HDRP používá Render Graph pro organizaci render passů a správu zdrojů; je to stejná technologie, kterou používá URP 17.
+- **GPU Resident Drawer:** V HDRP je ve výchozím stavu zapnutý; snižuje počet draw callů pomocí BatchRendererGroup a GPU instancingu.
+- **Desktop a konzole:** HDRP podporuje Windows, macOS, Linux, Xbox a PlayStation; cílem jsou výkonné GPUs a vysoké rozlišení.
+- **Nintendo Switch 2:** Podle tabulky podpory Unity 6.6 je HDRP dostupné na Switch 2; původní Switch, mobilní platformy a WebGL podporované nejsou.
+- **3D only:** HDRP je určený pro 3D projekty; nemá 2D nástroje URP, takže pro 2D hry není vhodný.
+- **Kdy HDRP použít:** AAA hry, automotive demos, architektonické vizualizace a fotorealistické scény, kde je prioritou vizuální kvalita, ne široká škála zařízení.
+- **Náročnost:** HDRP je složitější na pochopení a ladění než URP; vyžaduje zkušený grafický tým a výkonný hardware.
+
+**Poznámky:** HDRP je nejvyšší kvalita za nejvyšší cenu. Nově je dobré zmínit Switch 2: v tabulce podpory Unity 6.6 je HDRP pro Switch 2 dostupné, zatímco původní Switch, mobily a WebGL ne. Pro fotorealistickou scénu na PC nebo konzoli je to správná volba, ale vyžaduje zkušený grafický tým.
+
+---
+
+## Slide 29 — Srovnání pipeline
+
+- **Cílové použití:** URP je univerzál pro škálovatelnost, 2D i 3D a rozšiřitelnost; HDRP je specialista na fotorealismus a high-end 3D; Built-in je legacy pro staré 2D i 3D projekty.
+- **Platformy:** URP podporuje všechny Unity platformy; HDRP desktop, Xbox, PlayStation a Switch 2; Built-in podporuje všechny platformy, ale je deprecated.
+- **Mobil / Switch / WebGL:** URP ano; HDRP ne, s výjimkou Switch 2; Built-in ano, ale bez budoucnosti.
+- **Základ:** URP a HDRP jsou SRP napsané převážně v C#; Built-in není SRP a je převážně C++.
+- **Rozšiřitelnost URP:** Nabízí API, injection points a veřejný source; je nejjednodušší z SRP na rozšíření a custom passy.
+- **Rozšiřitelnost HDRP:** Nabízí stejné možnosti, ale kód je složitější a má více advanced features; rozšíření je náročnější.
+- **Rozšiřitelnost Built-in:** Omezená na command buffery a callbacky; zdrojový kód je privátní, takže zásahy do pipeline jsou obtížné.
+- **Shader Graph:** URP a HDRP ho plně podporují; Built-in dostává jen bug-fixy a žádné nové funkce.
+- **Osvětlení:** URP nabízí základní a některé pokročilé PBR; HDRP fyzikálně přesné a pokročilé PBR; Built-in jen základní PBR.
+- **Ray tracing:** URP ani Built-in ne; HDRP ano na podporovaném hardware.
+- **2D nástroje:** URP ano, Built-in ano, HDRP ne.
+- **Batching:** URP a HDRP mají static batching, SRP Batcher a BatchRendererGroup; Built-in jen static batching.
+- **Status:** URP je aktivně vyvíjený a vhodný pro nové projekty; HDRP je aktivně vyvíjený pro high-end; Built-in je deprecated.
+- **Nelze kombinovat:** URP a HDRP nejdou v jednom projektu použít současně, protože mají odlišné render paths a light modely.
+- **Náklady na změnu:** Přepnutí pipeline uprostřed projektu je velmi nákladné; různé pipeline používají různé shadery a nemusí mít stejné funkce.
+
+**Poznámky:** Platformy, základ (SRP vs. non-SRP), rozšiřitelnost a status. Zbytek je reference. Hlavní sdělení: URP je univerzál, HDRP specialista, Built-in legacy.
+
+---
+
+## Slide 30 — Architektura SRP
+
+- **SRP jako tenká vrstva:** Scriptable Render Pipeline je tenká C# API vrstva, která umožňuje plánovat a konfigurovat rendering příkazy; Unity je předává low-level graphics architektuře a ta grafickému API.
+- **Render Pipeline Asset:** Je to ScriptableObject uložený v projektu; obsahuje konfiguraci pipeline a metodu `CreatePipeline()`, která vytvoří runtime instanci.
+- **Asset jako továrna:** Asset sám nevykresluje; pouze ví, jakou třídu pipeline má vytvořit a s jakým nastavením. Lze mít více assetů pro různé kvalitativní úrovně.
+- **Render Pipeline Instance:** Je runtime objekt, který implementuje metodu `Render()`; existuje po dobu běhu pipeline a každý frame dostává seznam kamer.
+- **`Render()`:** Metoda dostává `ScriptableRenderContext` a pole kamer; v ní pipeline naplánuje culling, draw a post-processing pro každou kameru.
+- **ScriptableRenderContext:** Je rozhraní mezi C# kódem pipeline a low-level graphics; přes něj se zapisují příkazy, command buffery a nastavení kamer.
+- **`Submit()`:** Odesílá naplánované příkazy nativnímu rendereru; bez volání `Submit()` se příkazy nevykonají.
+- **Cesta k graphics API:** SRP příkazy předá low-level graphics architektuře, která je přeloží na DirectX, Vulkan, Metal nebo jiné API podle platformy.
+- **URP, HDRP a vlastní pipeline:** Všechny stojí na SRP; URP a HDRP jsou hotové implementace, vlastní pipeline je další implementace stejného rozhraní.
+- **Render Graph:** Je vyšší API v SRP Core pro správu passů a zdrojů; URP 17 a HDRP ho používají. Není to náhrada SRP, ale vrstva nad ním.
+- **Hlavní vlákno:** SRP běží na hlavním vlákně; příkazy se zapisují do contextu a odesílají `Submit()`. Paralelní práce je možná přes Job System, ne přímým voláním SRP z jiných vláken.
+- **Praktický důsledek:** Pochopení assetu, instance a contextu je základem pro ladění pipeline a pro tvorbu vlastních render passů.
+
+**Poznámky:** Tohle je architektonické jádro grafické části. Asset je konfigurace, instance je běžící pipeline, Render je vstupní bod, context je fronta příkazů. Render Graph je nadstavba, ne náhrada SRP.
+
+---
+
+## Slide 30a — Render Graph
+
+- **Render Graph jako API:** Je to sada API z Core SRP package pro psaní Scriptable Render Pass v URP; umožňuje deklarovat, jaké textury a příkazy pass používá.
+- **Recording fáze:** V recording fázi pass deklaruje, které textury, buffery a render targety bude číst nebo zapisovat; graph z těchto deklarací sestaví závislosti.
+- **Execution fáze:** V execution fázi se vykonají grafické příkazy s prostředky, které graph přidělil; pořadí a synchronizace jsou řízené graph.
+- **Injektování passu:** Pass se vloží do URP rendereru a stane se součástí interního render graphu URP; nemusíte zasahovat do zdrojového kódu URP.
+- **Nealokuje nevyužité zdroje:** Graph vytváří jen prostředky, které daný snímek skutečně potřebuje; nealokuje textury pro passy, které se nevykonají.
+- **Odstraňuje nevyužité passy:** Pokud výstup passu nikdo nečte, graph ho může odstranit; tím se snižuje počet průchodů a spotřeba bandwidth.
+- **Znovupoužívá paměť:** Textury se stejnými vlastnostmi mohou sdílet stejnou GPU paměť; graph řeší aliasování a životnost.
+- **Synchronizace front:** Graph automaticky vkládá bariéry mezi compute a graphics fronty, takže není nutné ručně řešit synchronizaci.
+- **TBDR native render pass:** Na tile-based deferred rendering hardware může graph sloučit více passů do jednoho native render passu; textury zůstanou v tile memory a nemusí se kopírovat do systémové paměti.
+- **Interní resources:** Vytvářejí se uvnitř passu a jejich životnost řídí graph; nelze je použít mimo graph ani mezi snímky.
+- **Importované resources:** Existují mimo pass, například camera back buffer; graph jejich životnost neřídí, takže je třeba je spravovat v aplikaci.
+- **Alokace a uvolnění:** Graph alokuje paměť před prvním zápisem a uvolní po posledním čtení; to minimalizuje dobu, po kterou je paměť držena.
+- **Render Graph Viewer:** Umožňuje vizualizovat passy, jejich závislosti a využití zdrojů; hodí se pro ladění a optimalizaci.
+- **Rendering Debugger a Frame Debugger:** Poskytují další pohled na průběh snímku a jednotlivých draw callů.
+- **Není čtvrtá pipeline:** Render Graph je vrstva nad SRP, kterou používají URP a HDRP; volba pipeline zůstává mezi URP, HDRP a Built-in.
+- **Představeno v URP 17:** Render graph system přišel s URP 17 (Unity 6); HDRP ho také používá. Pro nové custom passy v URP je to doporučená cesta.
+
+**Poznámky:** Render Graph je novinka Unity 6, která lidi často mate. Není to čtvrtá pipeline: je to API vrstva, kterou URP a HDRP používají k tomu, aby passy správně seřadily a efektivně spravovaly paměť. Nejlepší ukázka přínosu je TBDR: passy se slijí a textury zůstanou v tile memory.
+
+---
+
+## Slide 32 — Vlastní SRP
+
+- **SRP Core package:** Obsahuje základní třídy `RenderPipeline`, `RenderPipelineAsset`, `ScriptableRenderContext` a `RenderGraph`; bez něj nelze vlastní SRP postavit.
+- **Volitelné URP/HDRP:** Lze je použít jako referenci nebo základ pro vlastní pipeline; místo psaní od nuly je často lepší zdědit existující pipeline.
+- **RenderPipelineAsset:** Třída dědí z `RenderPipelineAsset` a přepisuje `CreatePipeline()`; vrací instanci vlastní pipeline. Asset se vytváří v projektu jako asset.
+- **RenderPipeline:** Třída dědí z `RenderPipeline` a implementuje `Render(ScriptableRenderContext, Camera[])`; zde se odehrává celý render loop.
+- **Culling, draw, post-processing:** V `Render()` je třeba pro každou kameru naplánovat culling, nastavení kamerových vlastností, draw rendererů a post-processing.
+- **`ScriptableRenderContext`:** Používá se pro zápis příkazů; alternativou je Render Graph, který správu passů a zdrojů zjednodušuje.
+- **Asset v Graphics:** Vytvořený asset se přiřadí v `Project Settings > Graphics` nebo v Quality settings; tím se pipeline aktivuje.
+- **SRP shadery:** Vlastní pipeline potřebuje shadery kompatibilní se SRP; lze použít HLSL s makry SRP nebo Shader Graph, pokud pipeline používá odpovídající shader library.
+- **Kód:** `MyPipelineAsset` vrací `new MyPipeline()`; `MyPipeline.Render()` pro každou kameru volá `Cull`, `SetupCameraProperties`, `DrawRenderers` a `Submit`.
+- **Minimální ukázka:** Kód je záměrně zjednodušený; chybí mu správa render targetů, světel, stínů, post-processingu a dalších částí produkční pipeline.
+- **Pro produkci:** Je lepší vycházet z URP/HDRP a rozšiřovat je, než psát pipeline od nuly; vlastní SRP je pokročilá disciplína.
+- **Render Graph v URP 17+:** Pro vlastní passy v URP je doporučené použít Render Graph; přímé použití `ScriptableRenderContext` je stále možné, ale méně pohodlné.
+
+**Poznámky:** Ukázka je záměrně minimální: chybí jí spousta věcí, které produkční pipeline potřebuje. Cílem je ukázat tvar API: asset, instance, Render, context. Vlastní SRP je pokročilá disciplína a že v Unity 6 je doporučená cesta pro rozšíření URP Render Graph, ne vlastní pipeline od nuly.
+
+---
+
+## Slide 33 — Aktivace pipeline assetu
+
+- **Graphics settings:** `Edit > Project Settings > Graphics` obsahuje **Default Render Pipeline**, což je globální fallback pipeline; použije se, když kvalitativní úroveň nemá vlastní override.
+- **Quality settings:** `Edit > Project Settings > Quality` obsahuje **Render Pipeline Asset** pro každou kvalitativní úroveň; tento override má přednost před globálním defaultem.
+- **Built-in fallback:** Pokud není nastavený ani quality override, ani globální default, Unity použije Built-in pipeline; v Unity 6.6 je to deprecated fallback.
+- **Priorita 1:** `QualitySettings.renderPipeline` je per-quality override a má nejvyšší prioritu; umožňuje mít jinou pipeline pro různé kvalitativní úrovně.
+- **Priorita 2:** `GraphicsSettings.defaultRenderPipeline` je globální default; použije se, když quality override chybí.
+- **Priorita 3:** Pokud jsou oba `null`, použije se Built-in; to je důvod, proč se po vymazání assetů objeví Built-in.
+- **`currentRenderPipeline`:** Vrací asset aktivní pipeline; `null` znamená Built-in. Je to read-only hodnota, která odráží skutečně aktivní pipeline.
+- **`RenderPipelineManager.currentPipeline`:** Vrací instanci `RenderPipeline`; je dostupná až po vykreslení alespoň jednoho snímku, protože instance vzniká při inicializaci pipeline.
+- **`activeRenderPipelineTypeChanged`:** Událost, na kterou lze reagovat při změně typu pipeline; hodí se pro reinitializaci systémů závislých na pipeline.
+- **Změna za běhu:** Pipeline lze přepnout i za běhu nastavením `defaultRenderPipeline` nebo `QualitySettings.renderPipeline`; změna se projeví v Game view, Scene view i náhledech materiálů.
+- **Kompatibilita:** Po změně pipeline musí být assety a kód kompatibilní; jinak může dojít k chybám nebo nechtěnému vizuálnímu chování.
+- **Praktický důsledek:** Pokud se pipeline „neprojevila“, zkontrolujte nejprve quality override, potom globální default a nakonec, zda není projekt stále na Built-in.
+
+**Poznámky:** Tento slide je praktický návod, jak pipeline aktivovat a jak zjistit, která skutečně běží. Built-in je jen fallback a v Unity 6.6 je deprecated.
+
+---
+
+## Slide 34 — Jak vybrat pipeline
+
+- **Cílové platformy:** Mobil, VR a WebGL vyžadují URP, protože HDRP na nich neběží; high-end PC a konzole mohou použít HDRP; legacy projekty zůstávají na Built-in jen dočasně.
+- **Vizuální cíl:** Stylizovaná grafika a flexibilita obvykle stačí na URP; fotorealismus, fyzikálně přesné materiály a ray tracing vyžadují HDRP.
+- **Tým a nástroje:** Shader Graph, VFX Graph a vlastní passy jsou dostupné v URP i HDRP; HDRP má složitější pipeline a vyžaduje zkušenější tým.
+- **Náklady na změnu:** Přepnutí pipeline uprostřed projektu je velmi nákladné, protože různé pipeline používají různé shadery a nemusí mít stejné funkce; rozhodnutí je třeba udělat na začátku.
+- **Doporučení pro nový projekt:** URP je rozumný default pro většinu projektů; je aktivně vyvíjený, škálovatelný a rozšiřitelný.
+- **Doporučení pro high-end:** HDRP je správná volba pro fotorealistické scény na desktopu a konzolích, kde je prioritou vizuální kvalita.
+- **Doporučení pro legacy:** Built-in je jen dočasná volba pro existující projekt; migraci naplánujte před koncem Unity 6.7 LTS.
+- **Nelze kombinovat:** URP a HDRP nejdou v jednom projektu použít současně; volba je tedy exkluzivní.
+- **Ověření na hardware:** Rozhodnutí je třeba ověřit na cílovém hardware, protože výkon a dostupné funkce se liší podle GPU a platformy.
+- **Praktický důsledek:** Nejlepší je rozhodnout se na začátku, zdokumentovat volbu a nastavit projekt tak, aby byl konzistentní; pozdější změna je drahá a riskantní.
+
+**Poznámky:** Tento slide je shrnutím rozhodování. Neexistuje univerzálně správná odpověď: záleží na platformě, vizuálním cíli a týmu. Hlavní rada: nový projekt na URP, HDRP jen když víte, že potřebujete high-end, a Built-in už jen jako dočasný legacy.
+
+---
+
+## Slide 35 — Shrnutí
+
+- **1. Native + managed:** Unity je nativní engine s C# fasádou; výkonové části běží v C++, logika a orchestrace v C#. Tento model vysvětluje přechody managed → native i dvojí život objektů.
+- **2. Backend podle platformy:** Mono/JIT je vhodný pro rychlou iteraci a platformy, které JIT dovolují; IL2CPP/AOT je nutný na iOS, konzolích a WebGL a vhodný pro release.
+- **3. AOT mění pravidla:** U IL2CPP nelze generovat kód za běhu; reflexe je omezená, stripping je vždy aktivní a kód musí být AOT-safe. To je třeba řešit už při návrhu architektury.
+- **4. Serializace je kontrakt:** Pole musí být public nebo `[SerializeField]`, nesmí být static/const/readonly a musí mít serializovatelný typ; jinak se hodnota tiše neuloží.
+- **5. Serializujte minimum:** Ukládejte jen potřebná data, žádné duplicitní ani cached hodnoty; inline je default a `[SerializeReference]` používejte jen pro null, sdílení, cykly nebo polymorfismus.
+- **6. Pipeline na začátku:** URP je rozumný default, HDRP je specialista na high-end, Built-in je deprecated legacy do Unity 6.7 LTS. Volba pipeline se má udělat na začátku projektu.
+- **Závěrečná myšlenka:** Architektura Unity není náhoda; omezení plynou z oddělení nativního a managed světa. Kdo je chápe, dokáže předvídat chování a psát rychlejší a spolehlivější hry.
+- **Jak shrnutí použít:** Projděte si šest bodů jako kontrolní seznam při návrhu nového projektu; u každého se zeptejte, zda vaše rozhodnutí odpovídá cílové platformě a týmu.
+- **Co si odnést:** Nejdůležitější je mentální model: Unity je hybridní engine, backend je volba podle platformy, serializace je explicitní kontrakt a pipeline je zásadní rozhodnutí na začátku.
+- **Další krok:** Zkuste si v malém projektu ověřit jeden bod z každé kapitoly, například IL2CPP build, serializaci slovníku a přepnutí URP assetu; teprve praxí se znalosti ukotví.
+
+**Poznámky:** Šest bodů, které si odnést. Built-in pipeline: je to největší změna oproti starším verzím Unity. 
+
+---
+
+## Slide 36 — Zdroje
+
+- **.NET a skriptování (Unity 2022.3):** Tyto stránky vysvětlují managed runtime, Mono, IL2CPP, stripping, GC, reflexi a vlákna; jsou základem pro kapitolu o skriptovacích backendech.
+- **Overview of .NET in Unity:** Přehled .NET v Unity, včetně scripting backends, GC, API compatibility, reflexe, `UnityEngine.Object` a async/await; ideální první čtení k tématu.
+- **Scripting backends:** Stručný přehled Mono a IL2CPP, JIT vs. AOT a odkazů na detailní stránky; hodí se pro rychlou orientaci.
+- **IL2CPP:** Detailní popis konverze CIL do C++, AOT kompilace, výhod, omezení a build procesu; klíčový zdroj pro slid 9.
+- **Serializace (Unity 2022.3):** `script-Serialization.html` vysvětluje pravidla serializace polí, podporované typy, `[SerializeReference]`, `ISerializationCallbackReceiver` a best practices; zdroj pro slid 17–23.
+- **Architektura (Unity 2022.3):** `unity-architecture.html` popisuje vrstvy enginu, managed scripting, domain reload a serializaci; `ExecutionOrder.html` vysvětluje player loop a pořadí callbacků.
+- **Render pipelines (Unity 6.6, 6000.6):** Hlavní stránka a její podstránky popisují tři pipeline, SRP, rendering paths, výběr pipeline, aktivaci a Render Graph; jsou základem pro slid 24–34.
+- **Render pipelines:** Rozcestník na Introduction, SRP fundamentals, Choosing, Rendering paths, URP, HDRP, Built-in a migration; doporučený start pro grafickou část.
+- **Introduction to render pipelines:** Definuje pipeline, fáze culling/rendering/post-processing a tři předpřipravené pipeline; zdroj pro slid 24.
+- **SRP fundamentals:** Vysvětluje RenderPipelineAsset, RenderPipeline, ScriptableRenderContext a vztah k URP/HDRP; zdroj pro slid 30.
+- **Choosing a render pipeline:** Porovnává URP, HDRP a Built-in, obsahuje tabulku cílových použití, platformy, zdrojového kódu, rozšiřitelnosti a výkonu; zdroj pro slid 29 a 34.
+- **Feature comparison:** Detailní matice podpory funkcí pro jednotlivé pipeline; užitečná pro konkrétní rozhodnutí o platformě, ray tracingu, 2D nebo XR.
+- **Rendering paths:** Vysvětluje Forward, Forward+ a Deferred, jejich výhody a omezení; zdroj pro slid 24 a 27.
+- **Universal Render Pipeline:** Přehled URP, jeho vlastností a podstránek; zdroj pro slid 27.
+- **What's new in URP 17:** Popisuje Render Graph, GPU Resident Drawer, GPU occlusion culling, Forward+ foveated rendering, STP a další novinky Unity 6; zdroj pro slid 27 a 31.
+- **High Definition Render Pipeline:** Přehled HDRP, fyzikálně založeného osvětlení, forward/deferred a compute shaderů; zdroj pro slid 28.
+- **Built-in Render Pipeline:** Přehled Built-in pipeline a její deprecation; zdroj pro slid 26.
+- **Active render pipeline:** Vysvětluje Graphics/Quality nastavení, prioritu, `currentRenderPipeline`, `currentPipeline` a `activeRenderPipelineTypeChanged`; zdroj pro slid 33.
+- **Render Graph introduction:** Vysvětluje recording/execution fázi, optimalizace, interní a importované resources, TBDR native render pass a nástroje; zdroj pro slid 31.
+- **Custom SRP:** Návod na vytvoření vlastní SRP z SRP Core 17.0; zdroj pro slid 32.
+- **Jak zdroje používat:** U .NET a serializace stačí znalost principů z 2022.3, protože se mezi verzemi nemění; u render pipelines je důležité sledovat verzi 6000.6, protože Built-in je deprecated a URP/HDRP se vyvíjejí.
+- **Poznámka k verzím:** Číslo `6000.6` označuje Unity 6.6; dokumentace na `docs.unity.com` je novější formát než starší `docs.unity3d.com/2022.3` a obsahuje aktuální stavy pipeline.
+
+**Poznámky:** .NET a serializace vycházejí z dokumentace Unity 2022.3 LTS, render pipelines z aktuální dokumentace Unity 6.6 (6000.6). 
